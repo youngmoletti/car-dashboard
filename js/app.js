@@ -5,17 +5,22 @@ import { createTrip, addRow, saveTrip, fresh, REGEN_HOLD } from './record.js';
 import { showTrips } from './trips.js';
 import { hasGauge, gaugeSvg, gaugeAngle } from './gauge.js';
 import { createTracker, saveEntry, loadHistory, describeHistory } from './regen.js';
+import { fuelRate, createAverage } from './fuel.js';
 import * as order from './order.js';
 import { BANDS, inBand, range } from './bands.js';
 
 const HISTORY = 60;
 const BOOST = { id: 'boost', label: 'Sovralimentazione', unit: 'bar', decimals: 2 };
 
+const FUEL_NOW = { id: 'fuelRate', label: 'Consumo ora (stima)', unit: 'l/h', decimals: 1 };
+const FUEL_AVG = { id: 'fuelAvg', label: 'Consumo medio (stima)', unit: 'l/100 km', decimals: 1 };
+
 const $ = (id) => document.getElementById(id);
 const tiles = new Map();
 const stored = localStorage.getItem('dpfZero');
 const zeroDpf = dpfZero(stored === null ? null : Number(stored));
 let demoMode = false;
+let average = createAverage();
 let trackRegen = createTracker();
 let lastRegen = 0; // ultimo istante con rigenerazione attiva
 const logLines = [];
@@ -98,6 +103,8 @@ function alertFor(id, v) {
     if (v >= 112) return ['critical', '⚠ Troppo calda'];
     if (v < 70) return ['info', '❄ Motore freddo'];
   }
+  if (id === 'mil' && v) return ['warning', '⚠ Fai controllare l’auto'];
+  if (id === 'dtc' && v > 0) return ['warning', '⚠ Da leggere con la diagnosi'];
   if (id === 'oil' && v >= 130) return ['critical', '⚠ Troppo calda'];
   if (id === 'voltage' && v < 11.5) return ['warning', '⚠ Bassa'];
   return ['', ''];
@@ -222,6 +229,13 @@ async function poll(obd, available, mine) {
           if (['map', 'boostAbs', 'baro'].includes(def.id) && absolute !== undefined) {
             show('boost', (absolute - (latest.baro ?? 101)) / 100);
           }
+          if (def.id === 'lambda') {
+            const current = fresh(latest, readAt, Date.now());
+            const rate = fuelRate(current.maf, current.lambda, current.load);
+            const { per100 } = average(rate, current.speed, Date.now());
+            if (rate !== null) show('fuelRate', rate);
+            if (per100 !== null) show('fuelAvg', per100);
+          }
           if (def.id === 'regen') {
             if (values[i] === 1) lastRegen = Date.now();
             $('regen').hidden = Date.now() - lastRegen >= REGEN_HOLD * 1000;
@@ -310,10 +324,11 @@ async function start(demo) {
   latest = {};
   readAt = {};
   demoMode = demo;
+  average = createAverage();
   starting = true;
   logLines.push(...startLines.splice(0));
   logLines.splice(0, logLines.length - 300);
-  log(`Versione 16 · ${demo ? 'demo' : 'collegamento'}`);
+  log(`Versione 17 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {
@@ -346,6 +361,7 @@ async function start(demo) {
     available.forEach(addTile);
     if (!tiles.has('voltage')) addTile(PIDS.find((p) => p.id === 'voltage'));
     if (tiles.has('map') || tiles.has('boostAbs')) addTile(BOOST);
+    if (tiles.has('maf') && tiles.has('lambda') && tiles.has('load')) [FUEL_NOW, FUEL_AVG].forEach(addTile);
     arrangeTiles();
 
     $('record').hidden = false;

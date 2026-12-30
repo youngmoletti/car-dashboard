@@ -1,6 +1,8 @@
 // Registrazione dei viaggi. I dati restano solo sul telefono.
 // Un viaggio: { start: ms, columns: [{ id, label, unit, decimals }], rows: [[secondi, v1, v2, ...]] }
 
+import { createAverage } from './fuel.js';
+
 const KEY = 'viaggi';
 export const MAX_TRIPS = 5;
 
@@ -68,6 +70,16 @@ export function summarize(trip) {
   ]) {
     const values = series(id).map((p) => p[1]);
     if (values.length) out.push([label, `${values.reduce((a, b) => Math.max(a, b)).toFixed(decimals).replace('.', ',')} ${unit}`]);
+  }
+
+  const column = (id) => trip.columns.findIndex((c) => c.id === id) + 1;
+  const [rateColumn, speedColumn] = [column('fuelRate'), column('speed')];
+  if (rateColumn) {
+    const add = createAverage();
+    let total = null;
+    for (const row of trip.rows) total = add(row[rateColumn], speedColumn ? (row[speedColumn] ?? undefined) : 0, row[0] * 1000);
+    if (total?.liters) out.push(['Gasolio (stima)', `${total.liters.toFixed(2).replace('.', ',')} l`]);
+    if (total?.per100) out.push(['Consumo medio (stima)', `${total.per100.toFixed(1).replace('.', ',')} l/100 km`]);
   }
 
   const coolant = series('coolant');

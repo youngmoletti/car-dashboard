@@ -1,3 +1,4 @@
+import { fuelRate, createAverage } from '../js/fuel.js';
 import { createTracker, describeHistory } from '../js/regen.js';
 // Esecuzione: gjs -m tests/test.js
 import { createTrip, addRow, saveTrip, loadTrips, toCsv, downsample, MAX_TRIPS, summarize, fresh } from '../js/record.js';
@@ -162,12 +163,25 @@ const rows = describeHistory([{ start: 9e6, last: 9.48e6, km: 1500, done: true }
 check('km fra due completate', rows[0].detail, 'circa 8 min di segnale · 500 km dalla precedente completata');
 check('fine non vista', rows[1].state, '✗ Fine non vista');
 
+// Risposta vera della F20 al minimo
+const idle = dataFor('013\r0:418C30000000\r1:0000000000B604\r2:1FD800000000AA\r\r>', 0x8c)[0];
+const lambdaDef = PIDS.find((p) => p.id === 'lambda');
+check('lambda al minimo', lambdaDef.decode(idle).toFixed(2), '5.68');
+check('consumo al minimo', fuelRate(11.7, 5.68, 36).toFixed(2), '0.61');
+check('in rilascio zero', fuelRate(20, 7.99, 0), 0);
+check('sonda a fondo scala', fuelRate(10, 7.99, 30), null);
+const add = createAverage();
+let total;
+for (let s = 0; s <= 36; s++) total = add(6, 100, s * 1000);
+check('media 6 l/h a 100 km/h', total.per100.toFixed(1), '6.0');
+check('errori e spia', [PIDS.find((p) => p.id === 'mil').decode([0x82, 7, 0x61, 0]), PIDS.find((p) => p.id === 'dtc').decode([0x82, 7, 0x61, 0])].join(), '1,2');
+
 // Il simulatore deve essere letto correttamente dal codice vero.
 globalThis.setTimeout ??= (f) => f();
 const { Simulator } = await import('../js/simulator.js');
 const demo = new Obd(new Simulator());
 const available = await demo.init();
-check('demo: parametri', available.length, 18);
+check('demo: parametri', available.length, 21);
 for (const def of available) {
   const v = await demo.read(def);
   check(`demo: ${def.id}`, Number.isFinite(v), true);

@@ -46,6 +46,10 @@ export const PIDS = [
   { id: 'cat', pid: 0x3c, label: 'Catalizzatore', unit: '°C', bytes: 2, decode: (d) => word(d) / 10 - 40 },
   { id: 'baro', pid: 0x33, label: 'Pressione atmosferica', unit: 'kPa', bytes: 1, decode: (d) => d[0] },
   { id: 'distance', pid: 0x31, label: 'Km da cancellazione errori', unit: 'km', bytes: 2, decode: word },
+  { id: 'mil', pid: 0x01, label: 'Spia motore', unit: '', text: ['Spenta', 'Accesa'], bytes: 4, decode: (d) => d[0] >> 7 },
+  { id: 'dtc', pid: 0x01, label: 'Errori memorizzati', unit: '', bytes: 4, decode: (d) => d[0] & 0x7f },
+  // Sonda lambda a monte (banco 1, sensore 1): serve a stimare il consumo.
+  { id: 'lambda', pid: 0x8c, label: 'Sonda lambda', unit: 'λ', fast: true, decimals: 2, bytes: 11, multi: true, decode: (d) => (d[0] & 0x10 ? word(d, 9) * 0.000122 : null) },
   { id: 'fuel', pid: 0x2f, label: 'Livello carburante', unit: '%', bytes: 1, decode: percent },
   { id: 'voltage', pid: 0x42, label: 'Tensione batteria', unit: 'V', bytes: 2, decimals: 1, decode: (d) => word(d) / 1000 },
 ];

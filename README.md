@@ -14,6 +14,8 @@ Bluefy deve restare in primo piano con lo schermo acceso.
 
 **Rigenerazioni DPF:** storico (ultime 50) con esito e km dalla precedente completata, anche senza registrare. "Completata" solo se la dashboard vede il segnale spento per un minuto a motore acceso; altrimenti "Fine non vista".
 
+**Consumo:** è una stima da aria aspirata, sonda lambda e carico (zero in rilascio); non affidabile durante le rigenerazioni. **Spia motore e numero di errori** vengono letti; i codici no.
+
 ## Sul PC
     python3 -m http.server 8000
 Poi apri http://localhost:8000/?demo
