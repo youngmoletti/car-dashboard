@@ -5,9 +5,9 @@ import { assertReadOnly } from './obd.js';
 // I diversi adattatori e firmware usano servizi diversi: li dichiariamo tutti.
 const SERVICES = [
   'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
-  0x18f0,
-  0xfff0,
-  0xffe0,
+  '000018f0-0000-1000-8000-00805f9b34fb',
+  '0000fff0-0000-1000-8000-00805f9b34fb',
+  '0000ffe0-0000-1000-8000-00805f9b34fb',
 ];
 
 export class BleTransport {
@@ -22,6 +22,9 @@ export class BleTransport {
     if (!navigator.bluetooth) {
       throw new Error('Questo browser non supporta il Bluetooth. Su iPhone apri la pagina con Bluefy.');
     }
+    const available = await navigator.bluetooth.getAvailability?.().catch(() => '?');
+    this.log(`Bluetooth disponibile: ${available ?? '?'}`);
+    this.log('Apro l\'elenco dei dispositivi…');
     this.device = await navigator.bluetooth.requestDevice({
       acceptAllDevices: true,
       optionalServices: SERVICES,
@@ -32,7 +35,9 @@ export class BleTransport {
       this.onDisconnect();
     });
 
+    this.log('Connessione…');
     const server = await this.device.gatt.connect();
+    this.log('Connesso, cerco i servizi…');
     const { notify, write } = await this.findCharacteristics(server);
     this.writer = write;
     notify.addEventListener('characteristicvaluechanged', (e) => this.receive(e.target.value));

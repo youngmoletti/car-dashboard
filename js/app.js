@@ -18,6 +18,14 @@ function log(line) {
   if ($('diagnostics').open) $('log').textContent = logLines.join('\n');
 }
 
+// Bluefy a volte segnala gli errori con un testo semplice o un numero, senza "message".
+function describe(e) {
+  if (e?.message) return e.message;
+  if (e?.name) return e.name;
+  const json = typeof e === 'object' ? JSON.stringify(e) : String(e);
+  return `errore senza descrizione (${typeof e}: ${json})`;
+}
+
 function status(text, kind = '') {
   $('status').textContent = text;
   $('status').className = kind;
@@ -98,7 +106,7 @@ async function poll(obd, available, mine) {
           show('boost', (latest.map - (latest.baro ?? 101)) / 100);
         }
       } catch (e) {
-        log(e.message);
+        log(describe(e));
         if (++failures >= 5) throw e;
       }
     }
@@ -137,6 +145,7 @@ async function start(demo) {
   $('connect').hidden = $('demo').hidden = true;
   $('stop').hidden = false;
   tiles.clear();
+  log(`Versione 2 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {
@@ -166,8 +175,9 @@ async function start(demo) {
 
     await poll(obd, available, mine);
   } catch (e) {
-    log(e.message);
-    if (mine === session) stop(e.name === 'NotFoundError' ? 'Nessun dispositivo scelto' : e.message, 'error');
+    log(`Errore: ${describe(e)}`);
+    $('diagnostics').open = true;
+    if (mine === session) stop(e?.name === 'NotFoundError' ? 'Nessun dispositivo scelto' : describe(e), 'error');
   }
 }
 
