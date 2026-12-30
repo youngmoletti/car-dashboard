@@ -5,6 +5,7 @@ import { createTrip, addRow, saveTrip, fresh } from './record.js';
 import { showTrips } from './trips.js';
 import { hasGauge, gaugeSvg, gaugeAngle } from './gauge.js';
 import * as order from './order.js';
+import { BANDS, inBand, range } from './bands.js';
 
 const HISTORY = 60;
 const BOOST = { id: 'boost', label: 'Sovralimentazione', unit: 'bar', decimals: 2 };
@@ -109,7 +110,8 @@ function addTile(def) {
     <h2>${def.label}</h2>
     ${hasGauge(def.id) ? `<div class="dial">${gaugeSvg(def.id)}${value}</div>` : value}
     <p class="alert"></p>
-    ${hasGauge(def.id) ? '' : '<svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline/></svg>'}
+    ${hasGauge(def.id) ? '' : '<svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><rect class="band" x="0" width="100" height="0"/><polyline/></svg>'}
+    <p class="band-text"></p>
     <p class="range"></p>`;
   $('tiles').append(el);
   tiles.set(def.id, { def, el, history: [], min: Infinity, max: -Infinity });
@@ -137,13 +139,21 @@ function show(id, v) {
   el.dataset.alert = kind;
   el.querySelector('.alert').textContent = text;
 
+  const band = BANDS[id];
+  if (band) el.querySelector('.band-text').textContent = `${inBand(id, v) ? '✓ ' : ''}${band.text}`;
+
   if (hasGauge(id)) {
     el.querySelector('.needle').style.transform = `rotate(${gaugeAngle(id, v)}deg)`;
     return;
   }
-  const low = Math.min(...history);
-  const span = Math.max(...history) - low || 1;
-  const points = history.map((n, i) => `${(i / (HISTORY - 1)) * 100},${22 - ((n - low) / span) * 20}`);
+  const [low, high] = range(id, history);
+  const y = (n) => 22 - ((n - low) / (high - low || 1)) * 20;
+  if (band) {
+    const rect = el.querySelector('rect.band');
+    rect.setAttribute('y', y(band.max));
+    rect.setAttribute('height', y(band.min) - y(band.max));
+  }
+  const points = history.map((n, i) => `${(i / (HISTORY - 1)) * 100},${y(n)}`);
   el.querySelector('polyline').setAttribute('points', points.join(' '));
 }
 
@@ -275,7 +285,7 @@ async function start(demo) {
   starting = true;
   logLines.push(...startLines.splice(0));
   logLines.splice(0, logLines.length - 300);
-  log(`Versione 12 · ${demo ? 'demo' : 'collegamento'}`);
+  log(`Versione 13 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {

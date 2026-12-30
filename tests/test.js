@@ -1,5 +1,6 @@
 // Esecuzione: gjs -m tests/test.js
 import { createTrip, addRow, saveTrip, loadTrips, toCsv, downsample, MAX_TRIPS, summarize, fresh } from '../js/record.js';
+import { inBand, share, range } from '../js/bands.js';
 import { gaugeAngle } from '../js/gauge.js';
 import { sortIds, save, load } from '../js/order.js';
 import { BleTransport } from '../js/ble.js';
@@ -129,6 +130,10 @@ const kept = memory();
 save(kept, ['a', 'oil']);
 save(kept, ['b', 'a']);
 check('riquadri assenti ricordati', load(kept), ['b', 'a', 'oil']);
+
+// Fasce
+check('fascia', [inBand('coolant', 79), inBand('coolant', 80), inBand('boost', 1)], [false, true, false]);
+check('quota e scala', [share('rpm', [900, 1600, 2000, 3000]), range('coolant', [59, 70])], [0.5, [59, 100]]);
 
 // Il simulatore deve essere letto correttamente dal codice vero.
 globalThis.setTimeout ??= (f) => f();

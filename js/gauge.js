@@ -1,4 +1,6 @@
 // Quadranti tondi a lancetta, in stile cruscotto.
+import { BANDS } from './bands.js';
+
 const GAUGES = {
   rpm: { max: 6000, major: 1000, minor: 500, red: 4500, label: (v) => v / 1000, caption: 'x1000' },
   speed: { max: 240, major: 40, minor: 20, label: (v) => v, caption: '' },
@@ -31,8 +33,10 @@ export function gaugeSvg(id) {
     }
   }
   const redZone = g.red === undefined ? '' : `<path class="redzone" d="${arc(gaugeAngle(id, g.red), START + SWEEP, 94)}"/>`;
+  const b = BANDS[id];
+  const bandArc = b ? `<path class="bandarc" d="${arc(gaugeAngle(id, b.min), gaugeAngle(id, b.max), 94)}"/>` : '';
   return `<svg class="gauge" viewBox="0 0 200 170" aria-hidden="true">
-    <path class="rim" d="${arc(START, START + SWEEP, 94)}"/>${redZone}${marks}
+    <path class="rim" d="${arc(START, START + SWEEP, 94)}"/>${redZone}${bandArc}${marks}
     <text class="caption" x="100" y="74">${g.caption}</text>
     <line class="needle" x1="124" y1="100" x2="186" y2="100" style="transform: rotate(${START}deg)"/>
   </svg>`;

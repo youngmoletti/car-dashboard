@@ -1,5 +1,6 @@
 // Pannello dei viaggi registrati: grafici ed esportazione.
 import { loadTrips, toCsv, downsample, summarize } from './record.js';
+import { BANDS, share, range } from './bands.js';
 
 const $ = (id) => document.getElementById(id);
 let trips = [];
@@ -16,17 +17,22 @@ function chart(trip, column, index) {
   const values = points.map((p) => p[1]);
   const low = values.reduce((a, b) => Math.min(a, b));
   const high = values.reduce((a, b) => Math.max(a, b));
+  const band = BANDS[column.id];
+  const [bottom, top] = range(column.id, values);
   const end = trip.rows.at(-1)[0] || 1;
   const x = (t) => (t / end) * 100;
-  const y = (v) => (high === low ? 30 : 56 - ((v - low) / (high - low)) * 52);
+  const y = (v) => (top === bottom ? 30 : 56 - ((v - bottom) / (top - bottom)) * 52);
+  const rect = band ? `<rect class="band" x="0" width="100" y="${y(band.max)}" height="${y(band.min) - y(band.max)}"/>` : '';
+  const note = band ? `<p class="band-text">${band.text} · dentro per il ${Math.round(share(column.id, values) * 100)}% del tempo</p>` : '';
   const line = downsample(points, 300).map(([t, v]) => `${x(t)},${y(v)}`).join(' ');
 
   const el = document.createElement('figure');
   el.innerHTML = `
     <figcaption><span>${column.label}</span><span class="range">min ${fmt(low)} · max ${fmt(high)} ${column.unit}</span></figcaption>
     <svg viewBox="0 0 100 60" preserveAspectRatio="none" role="img" aria-label="${column.label} nel tempo">
-      <polyline points="${line}"/><line class="cursor" y1="0" y2="60" hidden />
+      ${rect}<polyline points="${line}"/><line class="cursor" y1="0" y2="60" hidden />
     </svg>
+    ${note}
     <p class="readout">Tocca il grafico per leggere un punto</p>`;
 
   const svg = el.querySelector('svg');
