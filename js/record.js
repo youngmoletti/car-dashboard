@@ -87,6 +87,12 @@ export function summarize(trip) {
   return out;
 }
 
+// Toglie i valori non aggiornati di recente: un dato vecchio non va spacciato per attuale.
+export const STALE_AFTER = 10000; // ms
+export function fresh(latest, readAt, now) {
+  return Object.fromEntries(Object.entries(latest).filter(([id]) => now - readAt[id] <= STALE_AFTER));
+}
+
 // Separatore ";" e virgola decimale: si apre direttamente con Excel/Numbers in italiano.
 export function toCsv(trip) {
   // Il secondo replace evita il "-0,00".

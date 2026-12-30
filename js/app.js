@@ -1,7 +1,7 @@
 import { Obd, PIDS, dpfZero } from './obd.js';
 import { BleTransport } from './ble.js';
 import { Simulator } from './simulator.js';
-import { createTrip, addRow, saveTrip } from './record.js';
+import { createTrip, addRow, saveTrip, fresh } from './record.js';
 import { showTrips } from './trips.js';
 
 const HISTORY = 60;
@@ -20,11 +20,12 @@ let session = 0;
 let transport = null;
 let wakeLock = null;
 let latest = {}; // ultimo valore letto per ogni riquadro
+let readAt = {}; // quando è stato letto
 let trip = null;
 let timer = null;
 
 function sample() {
-  addRow(trip, latest, Date.now());
+  addRow(trip, fresh(latest, readAt, Date.now()), Date.now());
   const s = trip.rows.at(-1)[0];
   $('record').textContent = `■ Ferma ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   // Salvataggio periodico: se la pagina si chiude si perdono pochi secondi.
@@ -51,6 +52,15 @@ function stopRecording() {
   $('record').textContent = '● Registra';
   showTrips();
 }
+
+// I riquadri senza letture recenti vengono sbiaditi e segnalati.
+setInterval(() => {
+  if (!transport) return;
+  const current = fresh(latest, readAt, Date.now());
+  const ids = Object.keys(latest);
+  for (const id of ids) tiles.get(id)?.el.classList.toggle('stale', !(id in current));
+  if (ids.length && !Object.keys(current).length) status('La centralina non risponde: valori non aggiornati', 'error');
+}, 1000);
 
 async function keepScreenOn() {
   navigator.bluetooth?.setScreenDimEnabled?.(true);
@@ -104,7 +114,9 @@ function show(id, v) {
   const tile = tiles.get(id);
   if (!tile || v === null) return;
   latest[id] = v;
+  readAt[id] = Date.now();
   const { def, el, history } = tile;
+  el.classList.remove('stale');
   const fmt = (n) =>
     n.toLocaleString('it-IT', { minimumFractionDigits: def.decimals ?? 0, maximumFractionDigits: def.decimals ?? 0 });
 
@@ -171,7 +183,7 @@ async function poll(obd, available, mine) {
     }
     cycles++;
     const elapsed = performance.now() - since;
-    if (elapsed > 2000) {
+    if (elapsed > 2000 && Object.keys(fresh(latest, readAt, Date.now())).length) {
       status(`${transport instanceof Simulator ? 'DEMO, dati finti' : 'Collegato'} · ${((cycles * 1000) / elapsed).toFixed(1)} letture/s`, 'ok');
       cycles = 0;
       since = performance.now();
@@ -208,10 +220,11 @@ async function start(demo) {
   $('stop').hidden = false;
   tiles.clear();
   latest = {};
+  readAt = {};
   demoMode = demo;
   starting = true;
   startLines.length = logLines.length = 0;
-  log(`Versione 9 · ${demo ? 'demo' : 'collegamento'}`);
+  log(`Versione 10 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {

@@ -66,6 +66,7 @@ select { min-height: 44px; border-radius: 8px; background: var(--surface); color
 #summary { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; }
 #summary dt { color: var(--ink-2); }
 #summary dd { margin: 0; text-align: right; }
+.tile.stale { opacity: 0.4; }
 #regen { margin: 0 0 8px; padding: 12px; border: 2px solid var(--warning); border-radius: 12px; }
 figure { margin: 0 0 8px; padding: 12px; border-radius: 12px; background: var(--surface); }
 figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; color: var(--ink-2); font-size: 13px; }

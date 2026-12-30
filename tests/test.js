@@ -1,5 +1,5 @@
 // Esecuzione: gjs -m tests/test.js
-import { createTrip, addRow, saveTrip, loadTrips, toCsv, downsample, MAX_TRIPS, summarize } from '../js/record.js';
+import { createTrip, addRow, saveTrip, loadTrips, toCsv, downsample, MAX_TRIPS, summarize, fresh } from '../js/record.js';
 import { BleTransport } from '../js/ble.js';
 import { Obd, PIDS, assertReadOnly, dpfZero, messages, dataFor, supportedFrom } from '../js/obd.js';
 
@@ -101,6 +101,8 @@ check('zero applicato a motore acceso', Math.round(z(-0.9, 950, 9000).value * 10
 let requests = 0;
 const twin = new Obd({ send: async () => (requests++, '417803050E04A700000000') });
 check('un comando, due sensori', [(await twin.readGroup([pid('egt'), pid('egt2')])).map(Math.round), requests], [[89, 79], 1]);
+
+check('dati vecchi scartati', fresh({ rpm: 950, rail: 248 }, { rpm: 20000, rail: 1000 }, 21000), { rpm: 950 });
 
 // Il simulatore deve essere letto correttamente dal codice vero.
 globalThis.setTimeout ??= (f) => f();
