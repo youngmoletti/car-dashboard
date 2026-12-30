@@ -13,8 +13,9 @@ function exhaustTemp(d, nth = 0) {
   return null;
 }
 
-// Valore grezzo del pedale rilasciato sulla F20 116d (circa 15%).
+// Valori grezzi del pedale sulla F20 116d: rilasciato circa 15%, a fondo circa 81%.
 const PEDAL_REST = 37;
+const PEDAL_FULL = 206;
 
 // PID diesel estesi: il primo byte indica quali campi sono validi.
 // Turbo e rail verificati al minimo sulla F20 116d; DPF ancora da verificare.
@@ -28,7 +29,7 @@ export const PIDS = [
   { id: 'speed', pid: 0x0d, label: 'Velocità', unit: 'km/h', fast: true, hero: true, bytes: 1, max: 220, decode: (d) => d[0] },
   { id: 'map', pid: 0x0b, label: 'Pressione aspirazione', unit: 'kPa', fast: true, bytes: 1, decode: (d) => d[0] },
   { id: 'boostAbs', pid: 0x70, label: 'Pressione turbo (assoluta)', unit: 'kPa', fast: true, bytes: 5, multi: true, decode: boostActual },
-  { id: 'pedal', pid: 0x49, label: 'Acceleratore', unit: '%', fast: true, bytes: 1, decode: (d) => (Math.max(0, d[0] - PEDAL_REST) * 100) / 255 },
+  { id: 'pedal', pid: 0x49, label: 'Acceleratore', unit: '%', fast: true, bytes: 1, decode: (d) => Math.min(100, (Math.max(0, d[0] - PEDAL_REST) * 100) / (PEDAL_FULL - PEDAL_REST)) },
   { id: 'load', pid: 0x04, label: 'Carico motore', unit: '%', fast: true, bytes: 1, decode: percent },
   { id: 'coolant', pid: 0x05, label: 'Liquido refrigerante', unit: '°C', bytes: 1, decode: temp },
   { id: 'oil', pid: 0x5c, label: 'Olio motore', unit: '°C', bytes: 1, decode: temp },
@@ -37,7 +38,7 @@ export const PIDS = [
   { id: 'maf', pid: 0x10, label: 'Flusso aria', unit: 'g/s', fast: true, bytes: 2, decimals: 1, decode: (d) => word(d) / 100 },
   { id: 'rail', pid: 0x23, label: 'Pressione rail', unit: 'bar', bytes: 2, decode: (d) => word(d) / 10 },
   { id: 'railExt', pid: 0x6d, label: 'Pressione rail', unit: 'bar', fast: true, bytes: 5, multi: true, decode: railActual },
-  { id: 'dpfDelta', pid: 0x7a, label: 'DPF: salto di pressione (da verificare)', unit: 'kPa', decimals: 2, bytes: 3, multi: true, decode: dpfDelta },
+  { id: 'dpfDelta', pid: 0x7a, label: 'DPF: salto di pressione', unit: 'kPa', decimals: 2, bytes: 3, multi: true, decode: dpfDelta },
   { id: 'regen', pid: 0x8b, label: 'Rigenerazione DPF (da verificare)', unit: '', text: ['No', 'In corso'], bytes: 2, multi: true, decode: (d) => (d[0] & 0x01 ? d[1] & 1 : null) },
   { id: 'egt', pid: 0x78, label: 'Gas di scarico 1', unit: '°C', bytes: 3, multi: true, decode: (d) => exhaustTemp(d) },
   { id: 'egt2', pid: 0x78, label: 'Gas di scarico 2', unit: '°C', bytes: 5, multi: true, decode: (d) => exhaustTemp(d, 1) },
@@ -55,6 +56,22 @@ const ALLOWED = /^(ATZ|ATE0|ATL0|ATS0|ATH0|ATSP0|ATRV|01[0-9A-F]{2}1?)$/;
 
 export function assertReadOnly(command) {
   if (!ALLOWED.test(command)) throw new Error(`Comando bloccato (non di sola lettura): ${command}`);
+}
+
+// Zero del sensore DPF: a motore fermo il salto di pressione reale è nullo,
+// quindi ciò che si legge è l'errore del sensore. Si aspetta qualche secondo
+// dopo lo spegnimento perché i gas si fermino (vale anche per lo start/stop).
+export function dpfZero(initial = null, settle = 3000) {
+  let zero = initial;
+  let stoppedAt = null;
+  return (raw, rpm, now) => {
+    if (rpm !== 0) stoppedAt = null;
+    else {
+      stoppedAt ??= now;
+      if (now - stoppedAt >= settle) zero = raw;
+    }
+    return { value: raw - (zero ?? 0), zero };
+  };
 }
 
 const ERRORS = /UNABLE TO CONNECT|BUS INIT|CAN ERROR|BUS ERROR|STOPPED|\?/;

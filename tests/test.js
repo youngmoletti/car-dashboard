@@ -1,7 +1,7 @@
 // Esecuzione: gjs -m tests/test.js
 import { createTrip, addRow, saveTrip, loadTrips, toCsv, downsample, MAX_TRIPS, summarize } from '../js/record.js';
 import { BleTransport } from '../js/ble.js';
-import { Obd, PIDS, assertReadOnly, messages, dataFor, supportedFrom } from '../js/obd.js';
+import { Obd, PIDS, assertReadOnly, dpfZero, messages, dataFor, supportedFrom } from '../js/obd.js';
 
 let failed = 0;
 function check(name, actual, expected) {
@@ -92,7 +92,12 @@ const t1 = createTrip(['speed', 'coolant', 'regen'].map((id) => ({ id })), 0);
 for (let s = 0; s <= 36; s++) addRow(t1, { speed: 100, coolant: 70 + s, regen: 0 }, s * 1000);
 const info = Object.fromEntries(summarize(t1));
 check('riepilogo', [info['Distanza stimata'], info.Riscaldamento, info['Rigenerazione DPF']], ['1,0 km', '80 °C dopo 0 min 10 s', 'non rilevata']);
-check('pedale', [pid('pedal').decode([37]), pid('pedal').decode([30]), Math.round(pid('pedal').decode([0x80]))], [0, 0, 36]);
+check('pedale', [37, 30, 206, 207].map((raw) => pid('pedal').decode([raw])), [0, 0, 100, 100]);
+const z = dpfZero();
+check('DPF senza zero', z(-0.9, 950, 0).value, -0.9);
+check('motore appena spento', z(-0.5, 0, 1000).zero, null);
+check('zero misurato', z(-1.4, 0, 4000).value, 0);
+check('zero applicato a motore acceso', Math.round(z(-0.9, 950, 9000).value * 10) / 10, 0.5);
 let requests = 0;
 const twin = new Obd({ send: async () => (requests++, '417803050E04A700000000') });
 check('un comando, due sensori', [(await twin.readGroup([pid('egt'), pid('egt2')])).map(Math.round), requests], [[89, 79], 1]);

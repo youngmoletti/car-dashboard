@@ -1,4 +1,4 @@
-import { Obd, PIDS } from './obd.js';
+import { Obd, PIDS, dpfZero } from './obd.js';
 import { BleTransport } from './ble.js';
 import { Simulator } from './simulator.js';
 import { createTrip, addRow, saveTrip } from './record.js';
@@ -9,6 +9,9 @@ const BOOST = { id: 'boost', label: 'Sovralimentazione', unit: 'bar', decimals: 
 
 const $ = (id) => document.getElementById(id);
 const tiles = new Map();
+const stored = localStorage.getItem('dpfZero');
+const zeroDpf = dpfZero(stored === null ? null : Number(stored));
+let demoMode = false;
 const logLines = [];
 const startLines = []; // fase di avvio: non viene mai scartata
 let starting = false;
@@ -123,6 +126,14 @@ function show(id, v) {
   el.querySelector('polyline').setAttribute('points', points.join(' '));
 }
 
+function showDpf(raw) {
+  const { value, zero } = zeroDpf(raw, latest.rpm, Date.now());
+  if (zero !== null) localStorage.setItem('dpfZero', zero);
+  show('dpfDelta', value);
+  const note = zero === null ? 'Zero non ancora misurato (quadro acceso, motore spento)' : `Corretto: zero del sensore ${zero.toLocaleString('it-IT')} kPa`;
+  tiles.get('dpfDelta').el.querySelector('.alert').textContent = note;
+}
+
 // I valori veloci a ogni giro, quelli lenti (temperature, ecc.) uno per giro.
 async function poll(obd, available, mine) {
   // Un gruppo per ogni PID, così non lo si chiede due volte.
@@ -145,6 +156,7 @@ async function poll(obd, available, mine) {
         failures = 0;
         group.forEach((def, i) => {
           if (values[i] === null) return;
+          if (def.id === 'dpfDelta' && !demoMode) return showDpf(values[i]);
           show(def.id, values[i]);
           const absolute = latest.map ?? latest.boostAbs;
           if (['map', 'boostAbs', 'baro'].includes(def.id) && absolute !== undefined) {
@@ -196,9 +208,10 @@ async function start(demo) {
   $('stop').hidden = false;
   tiles.clear();
   latest = {};
+  demoMode = demo;
   starting = true;
   startLines.length = logLines.length = 0;
-  log(`Versione 8 · ${demo ? 'demo' : 'collegamento'}`);
+  log(`Versione 9 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {
