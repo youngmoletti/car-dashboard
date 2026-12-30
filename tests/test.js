@@ -1,5 +1,5 @@
 // Esecuzione: gjs -m tests/test.js
-import { createTrip, addRow, saveTrip, loadTrips, toCsv, downsample, MAX_TRIPS } from '../js/record.js';
+import { createTrip, addRow, saveTrip, loadTrips, toCsv, downsample, MAX_TRIPS, summarize } from '../js/record.js';
 import { BleTransport } from '../js/ble.js';
 import { Obd, PIDS, assertReadOnly, messages, dataFor, supportedFrom } from '../js/obd.js';
 
@@ -86,6 +86,16 @@ check('memoria piena: resta il nuovo', [saveTrip(small, { start: 2, columns: [],
 check('troppo grande', saveTrip(memory(5), t0), false);
 const many = Array.from({ length: 1000 }, (_, i) => [i, i === 500 ? 99 : 0]);
 check('picco conservato', [downsample(many, 50).length <= 100, downsample(many, 50).some((p) => p[1] === 99)], [true, true]);
+
+// Riepilogo e acceleratore
+const t1 = createTrip(['speed', 'coolant', 'regen'].map((id) => ({ id })), 0);
+for (let s = 0; s <= 36; s++) addRow(t1, { speed: 100, coolant: 70 + s, regen: 0 }, s * 1000);
+const info = Object.fromEntries(summarize(t1));
+check('riepilogo', [info['Distanza stimata'], info.Riscaldamento, info['Rigenerazione DPF']], ['1,0 km', '80 °C dopo 0 min 10 s', 'non rilevata']);
+check('pedale', [pid('pedal').decode([37]), pid('pedal').decode([30]), Math.round(pid('pedal').decode([0x80]))], [0, 0, 36]);
+let requests = 0;
+const twin = new Obd({ send: async () => (requests++, '417803050E04A700000000') });
+check('un comando, due sensori', [(await twin.readGroup([pid('egt'), pid('egt2')])).map(Math.round), requests], [[89, 79], 1]);
 
 // Il simulatore deve essere letto correttamente dal codice vero.
 globalThis.setTimeout ??= (f) => f();

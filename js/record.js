@@ -37,9 +37,60 @@ export function saveTrip(storage, trip) {
   return false;
 }
 
+const WARM = 80; // °C del liquido da cui il motore si considera caldo
+
+// Riepilogo: coppie [etichetta, testo].
+export function summarize(trip) {
+  const series = (id) => {
+    const i = trip.columns.findIndex((c) => c.id === id) + 1;
+    return i ? trip.rows.filter((r) => r[i] !== null).map((r) => [r[0], r[i]]) : [];
+  };
+  const clock = (s) => `${Math.floor(s / 60)} min ${s % 60} s`;
+  const out = [['Durata', clock(trip.rows.at(-1)?.[0] ?? 0)]];
+
+  const speed = series('speed');
+  if (speed.length > 1) {
+    // Integrale della velocità; i buchi lunghi (app in secondo piano) non contano.
+    let km = 0;
+    for (let i = 1; i < speed.length; i++) {
+      const dt = speed[i][0] - speed[i - 1][0];
+      if (dt <= 5) km += (((speed[i][1] + speed[i - 1][1]) / 2) * dt) / 3600;
+    }
+    out.push(['Distanza stimata', `${km.toFixed(1).replace('.', ',')} km`]);
+  }
+
+  for (const [id, label, unit, decimals] of [
+    ['speed', 'Velocità massima', 'km/h', 0],
+    ['rpm', 'Giri massimi', 'giri/min', 0],
+    ['boost', 'Sovralimentazione massima', 'bar', 2],
+    ['railExt', 'Rail massimo', 'bar', 0],
+    ['egt', 'Gas di scarico 1 massimo', '°C', 0],
+  ]) {
+    const values = series(id).map((p) => p[1]);
+    if (values.length) out.push([label, `${values.reduce((a, b) => Math.max(a, b)).toFixed(decimals).replace('.', ',')} ${unit}`]);
+  }
+
+  const coolant = series('coolant');
+  if (coolant.length) {
+    const warm = coolant.find((p) => p[1] >= WARM);
+    let text = `${WARM} °C non raggiunti`;
+    if (warm) text = coolant[0][1] >= WARM ? 'già caldo alla partenza' : `${WARM} °C dopo ${clock(warm[0])}`;
+    out.push(['Riscaldamento', text]);
+  }
+
+  const regen = series('regen');
+  if (regen.length) {
+    const active = regen.filter((p) => p[1] === 1);
+    const time = (s) => new Date(trip.start + s * 1000).toLocaleTimeString('it-IT');
+    out.push(['Rigenerazione DPF', active.length ? `rilevata dalle ${time(active[0][0])} alle ${time(active.at(-1)[0])}` : 'non rilevata']);
+  }
+  return out;
+}
+
 // Separatore ";" e virgola decimale: si apre direttamente con Excel/Numbers in italiano.
 export function toCsv(trip) {
-  const number = (v, decimals = 0) => (v === null ? '' : v.toFixed(decimals).replace('.', ','));
+  // Il secondo replace evita il "-0,00".
+  const number = (v, decimals = 0) => (v === null ? '' : v.toFixed(decimals).replace(/^-(?=[0.]*$)/, '').replace('.', ','));
   const header = ['Ora', 'Secondi', ...trip.columns.map((c) => (c.unit ? `${c.label} [${c.unit}]` : c.label))];
   const lines = trip.rows.map(([t, ...values]) => [
     new Date(trip.start + t * 1000).toLocaleTimeString('it-IT'),

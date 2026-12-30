@@ -1,12 +1,11 @@
 // Pannello dei viaggi registrati: grafici ed esportazione.
-import { loadTrips, toCsv, downsample } from './record.js';
+import { loadTrips, toCsv, downsample, summarize } from './record.js';
 
 const $ = (id) => document.getElementById(id);
 let trips = [];
 let current = null;
 
 const clock = (trip, seconds) => new Date(trip.start + seconds * 1000).toLocaleTimeString('it-IT');
-const duration = (s) => `${Math.floor(s / 60)} min ${s % 60} s`;
 
 function chart(trip, column, index) {
   const points = trip.rows.filter((r) => r[index + 1] !== null).map((r) => [r[0], r[index + 1]]);
@@ -49,11 +48,15 @@ function chart(trip, column, index) {
 function select(start) {
   current = trips.find((t) => t.start === start) ?? trips[0];
   if (!current) return;
-  const seconds = current.rows.at(-1)?.[0] ?? 0;
-  const regen = current.columns.findIndex((c) => c.id === 'regen');
-  const first = regen < 0 ? undefined : current.rows.find((r) => r[regen + 1] === 1);
-  $('summary').textContent =
-    `Durata ${duration(seconds)}` + (first ? ` · rigenerazione DPF rilevata dalle ${clock(current, first[0])}` : '');
+  $('summary').replaceChildren(
+    ...summarize(current).flatMap(([label, text]) => {
+      const term = document.createElement('dt');
+      const value = document.createElement('dd');
+      term.textContent = label;
+      value.textContent = text;
+      return [term, value];
+    }),
+  );
   $('charts').replaceChildren(...current.columns.map((c, i) => chart(current, c, i)).filter(Boolean));
   $('export').textContent = 'Salva CSV';
   $('copycsv').textContent = 'Copia CSV';

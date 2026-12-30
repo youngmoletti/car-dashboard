@@ -63,7 +63,10 @@ summary { min-height: 44px; padding: 12px 0; }
 #trips h2 { font-size: 18px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 select { min-height: 44px; border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
-#summary { color: var(--ink-2); }
+#summary { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; }
+#summary dt { color: var(--ink-2); }
+#summary dd { margin: 0; text-align: right; }
+#regen { margin: 0 0 8px; padding: 12px; border: 2px solid var(--warning); border-radius: 12px; }
 figure { margin: 0 0 8px; padding: 12px; border-radius: 12px; background: var(--surface); }
 figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; color: var(--ink-2); font-size: 13px; }
 figure svg { height: 90px; margin: 8px 0; touch-action: pan-y; }

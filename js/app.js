@@ -125,9 +125,11 @@ function show(id, v) {
 
 // I valori veloci a ogni giro, quelli lenti (temperature, ecc.) uno per giro.
 async function poll(obd, available, mine) {
-  const fast = available.filter((p) => p.fast);
-  const slow = available.filter((p) => !p.fast);
-  if (!available.some((p) => p.id === 'voltage')) slow.push({ id: 'voltage', adapter: true });
+  // Un gruppo per ogni PID, così non lo si chiede due volte.
+  const groups = Object.values(available.reduce((all, p) => ((all[p.pid] ??= []).push(p), all), {}));
+  const fast = groups.filter((g) => g[0].fast);
+  const slow = groups.filter((g) => !g[0].fast);
+  if (!available.some((p) => p.id === 'voltage')) slow.push([{ id: 'voltage', adapter: true }]);
 
   let turn = 0;
   let failures = 0;
@@ -136,17 +138,20 @@ async function poll(obd, available, mine) {
 
   while (mine === session) {
     const batch = slow.length ? [...fast, slow[turn++ % slow.length]] : fast;
-    for (const def of batch) {
+    for (const group of batch) {
       if (mine !== session) return;
       try {
-        const v = def.adapter ? await obd.voltage() : await obd.read(def);
+        const values = group[0].adapter ? [await obd.voltage()] : await obd.readGroup(group);
         failures = 0;
-        if (v === null) continue;
-        show(def.id, v);
-        const absolute = latest.map ?? latest.boostAbs;
-        if (['map', 'boostAbs', 'baro'].includes(def.id) && absolute !== undefined) {
-          show('boost', (absolute - (latest.baro ?? 101)) / 100);
-        }
+        group.forEach((def, i) => {
+          if (values[i] === null) return;
+          show(def.id, values[i]);
+          const absolute = latest.map ?? latest.boostAbs;
+          if (['map', 'boostAbs', 'baro'].includes(def.id) && absolute !== undefined) {
+            show('boost', (absolute - (latest.baro ?? 101)) / 100);
+          }
+          if (def.id === 'regen') $('regen').hidden = values[i] !== 1;
+        });
       } catch (e) {
         log(describe(e));
         if (++failures >= 5) throw e;
@@ -166,6 +171,7 @@ function stop(message, kind) {
   session++;
   stopRecording();
   $('record').hidden = true;
+  $('regen').hidden = true;
   transport?.disconnect();
   transport = null;
   wakeLock?.release().catch(() => {});
@@ -192,7 +198,7 @@ async function start(demo) {
   latest = {};
   starting = true;
   startLines.length = logLines.length = 0;
-  log(`Versione 7 · ${demo ? 'demo' : 'collegamento'}`);
+  log(`Versione 8 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {

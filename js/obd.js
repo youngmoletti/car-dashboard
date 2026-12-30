@@ -13,6 +13,9 @@ function exhaustTemp(d, nth = 0) {
   return null;
 }
 
+// Valore grezzo del pedale rilasciato sulla F20 116d (circa 15%).
+const PEDAL_REST = 37;
+
 // PID diesel estesi: il primo byte indica quali campi sono validi.
 // Turbo e rail verificati al minimo sulla F20 116d; DPF ancora da verificare.
 const boostActual = (d) => (d[0] & 0x02 ? word(d, 3) / 32 : null); // kPa assoluti
@@ -25,15 +28,15 @@ export const PIDS = [
   { id: 'speed', pid: 0x0d, label: 'Velocità', unit: 'km/h', fast: true, hero: true, bytes: 1, max: 220, decode: (d) => d[0] },
   { id: 'map', pid: 0x0b, label: 'Pressione aspirazione', unit: 'kPa', fast: true, bytes: 1, decode: (d) => d[0] },
   { id: 'boostAbs', pid: 0x70, label: 'Pressione turbo (assoluta)', unit: 'kPa', fast: true, bytes: 5, multi: true, decode: boostActual },
-  { id: 'pedal', pid: 0x49, label: 'Acceleratore', unit: '%', fast: true, bytes: 1, decode: percent },
+  { id: 'pedal', pid: 0x49, label: 'Acceleratore', unit: '%', fast: true, bytes: 1, decode: (d) => (Math.max(0, d[0] - PEDAL_REST) * 100) / 255 },
   { id: 'load', pid: 0x04, label: 'Carico motore', unit: '%', fast: true, bytes: 1, decode: percent },
   { id: 'coolant', pid: 0x05, label: 'Liquido refrigerante', unit: '°C', bytes: 1, decode: temp },
   { id: 'oil', pid: 0x5c, label: 'Olio motore', unit: '°C', bytes: 1, decode: temp },
   { id: 'intake', pid: 0x0f, label: 'Aria aspirata', unit: '°C', bytes: 1, decode: temp },
   { id: 'ambient', pid: 0x46, label: 'Temperatura esterna', unit: '°C', bytes: 1, decode: temp },
-  { id: 'maf', pid: 0x10, label: 'Flusso aria', unit: 'g/s', bytes: 2, decimals: 1, decode: (d) => word(d) / 100 },
+  { id: 'maf', pid: 0x10, label: 'Flusso aria', unit: 'g/s', fast: true, bytes: 2, decimals: 1, decode: (d) => word(d) / 100 },
   { id: 'rail', pid: 0x23, label: 'Pressione rail', unit: 'bar', bytes: 2, decode: (d) => word(d) / 10 },
-  { id: 'railExt', pid: 0x6d, label: 'Pressione rail', unit: 'bar', bytes: 5, multi: true, decode: railActual },
+  { id: 'railExt', pid: 0x6d, label: 'Pressione rail', unit: 'bar', fast: true, bytes: 5, multi: true, decode: railActual },
   { id: 'dpfDelta', pid: 0x7a, label: 'DPF: salto di pressione (da verificare)', unit: 'kPa', decimals: 2, bytes: 3, multi: true, decode: dpfDelta },
   { id: 'regen', pid: 0x8b, label: 'Rigenerazione DPF (da verificare)', unit: '', text: ['No', 'In corso'], bytes: 2, multi: true, decode: (d) => (d[0] & 0x01 ? d[1] & 1 : null) },
   { id: 'egt', pid: 0x78, label: 'Gas di scarico 1', unit: '°C', bytes: 3, multi: true, decode: (d) => exhaustTemp(d) },
@@ -140,10 +143,19 @@ export class Obd {
   }
 
   async read(def) {
+    return (await this.readGroup([def]))[0];
+  }
+
+  // Più riquadri possono usare lo stesso PID: una sola richiesta per tutti.
+  async readGroup(defs) {
+    const [def] = defs;
     // Il suffisso "1" fa rispondere l'adattatore appena arriva la prima risposta.
     const raw = await this.send('01' + hex2(def.pid) + (def.multi ? '' : '1'));
-    const data = dataFor(raw, def.pid).find((d) => d.length >= def.bytes);
-    return data ? def.decode(data) : null;
+    const replies = dataFor(raw, def.pid);
+    return defs.map((each) => {
+      const data = replies.find((d) => d.length >= each.bytes);
+      return data ? each.decode(data) : null;
+    });
   }
 
   async voltage() {
