@@ -3,6 +3,8 @@ import { BleTransport } from './ble.js';
 import { Simulator } from './simulator.js';
 import { createTrip, addRow, saveTrip, fresh } from './record.js';
 import { showTrips } from './trips.js';
+import { hasGauge, gaugeSvg, gaugeAngle } from './gauge.js';
+import * as order from './order.js';
 
 const HISTORY = 60;
 const BOOST = { id: 'boost', label: 'Sovralimentazione', unit: 'bar', decimals: 2 };
@@ -37,7 +39,7 @@ function save() {
 }
 
 function startRecording() {
-  trip = createTrip([...tiles.values()].map((t) => t.def), Date.now());
+  trip = createTrip([...$('tiles').children].map((el) => tiles.get(el.dataset.id).def), Date.now());
   trip.demo = transport instanceof Simulator;
   timer = setInterval(sample, 1000);
   sample();
@@ -100,11 +102,14 @@ function alertFor(id, v) {
 function addTile(def) {
   const el = document.createElement('article');
   el.className = def.hero ? 'tile hero' : 'tile';
+  el.dataset.id = def.id;
+  const value = `<p class="reading"><span class="value">–</span> <span class="unit">${def.unit}</span></p>`;
   el.innerHTML = `
+    <span class="handle" aria-label="Sposta">⠿</span>
     <h2>${def.label}</h2>
-    <p><span class="value">–</span> <span class="unit">${def.unit}</span></p>
+    ${hasGauge(def.id) ? `<div class="dial">${gaugeSvg(def.id)}${value}</div>` : value}
     <p class="alert"></p>
-    <svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline/></svg>
+    ${hasGauge(def.id) ? '' : '<svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline/></svg>'}
     <p class="range"></p>`;
   $('tiles').append(el);
   tiles.set(def.id, { def, el, history: [], min: Infinity, max: -Infinity });
@@ -132,10 +137,25 @@ function show(id, v) {
   el.dataset.alert = kind;
   el.querySelector('.alert').textContent = text;
 
+  if (hasGauge(id)) {
+    el.querySelector('.needle').style.transform = `rotate(${gaugeAngle(id, v)}deg)`;
+    return;
+  }
   const low = Math.min(...history);
   const span = Math.max(...history) - low || 1;
   const points = history.map((n, i) => `${(i / (HISTORY - 1)) * 100},${22 - ((n - low) / span) * 20}`);
   el.querySelector('polyline').setAttribute('points', points.join(' '));
+}
+
+function arrangeTiles() {
+  const ids = order.sortIds([...$('tiles').children].map((el) => el.dataset.id), order.load(localStorage));
+  ids.forEach((id) => $('tiles').append(tiles.get(id).el));
+  $('tools').hidden = false;
+}
+
+function setEditing(on) {
+  $('tiles').classList.toggle('editing', on);
+  $('arrange').textContent = on ? '✓ Fine' : '⇅ Riordina riquadri';
 }
 
 function showDpf(raw) {
@@ -246,6 +266,8 @@ async function start(demo) {
   const mine = ++session;
   $('connect').hidden = $('demo').hidden = true;
   $('stop').hidden = false;
+  setEditing(false);
+  $('tools').hidden = true;
   tiles.clear();
   latest = {};
   readAt = {};
@@ -253,7 +275,7 @@ async function start(demo) {
   starting = true;
   logLines.push(...startLines.splice(0));
   logLines.splice(0, logLines.length - 300);
-  log(`Versione 11 · ${demo ? 'demo' : 'collegamento'}`);
+  log(`Versione 12 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {
@@ -286,6 +308,7 @@ async function start(demo) {
     available.forEach(addTile);
     if (!tiles.has('voltage')) addTile(PIDS.find((p) => p.id === 'voltage'));
     if (tiles.has('map') || tiles.has('boostAbs')) addTile(BOOST);
+    arrangeTiles();
 
     $('record').hidden = false;
     while (mine === session) {
@@ -308,6 +331,8 @@ async function start(demo) {
 $('connect').addEventListener('click', () => start(false));
 $('demo').addEventListener('click', () => start(true));
 $('stop').addEventListener('click', () => stop('Scollegato'));
+$('arrange').addEventListener('click', () => setEditing(!$('tiles').classList.contains('editing')));
+order.enableDrag($('tiles'), (ids) => order.save(localStorage, ids));
 $('record').addEventListener('click', () => (trip ? stopRecording() : startRecording()));
 addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => {

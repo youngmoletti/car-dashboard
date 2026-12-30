@@ -1,5 +1,7 @@
 // Esecuzione: gjs -m tests/test.js
 import { createTrip, addRow, saveTrip, loadTrips, toCsv, downsample, MAX_TRIPS, summarize, fresh } from '../js/record.js';
+import { gaugeAngle } from '../js/gauge.js';
+import { sortIds, save, load } from '../js/order.js';
 import { BleTransport } from '../js/ble.js';
 import { Obd, PIDS, assertReadOnly, dpfZero, retry, messages, dataFor, supportedFrom } from '../js/obd.js';
 
@@ -119,6 +121,14 @@ link.closed = false;
 link.handleDrop();
 link.handleDrop();
 check('perdita segnalata una volta', [drops, link.lost], [1, true]);
+
+// Quadranti e ordine dei riquadri
+check('lancetta', [gaugeAngle('rpm', 0), gaugeAngle('rpm', 3000), gaugeAngle('speed', 999)], [135, 270, 405]);
+check('ordine salvato', sortIds(['a', 'b', 'c', 'd'], ['c', 'a']), ['c', 'a', 'b', 'd']);
+const kept = memory();
+save(kept, ['a', 'oil']);
+save(kept, ['b', 'a']);
+check('riquadri assenti ricordati', load(kept), ['b', 'a', 'oil']);
 
 // Il simulatore deve essere letto correttamente dal codice vero.
 globalThis.setTimeout ??= (f) => f();

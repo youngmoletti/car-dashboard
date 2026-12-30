@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0d0d0d">
+  <meta name="theme-color" content="#000000">
   <title>Car Dashboard</title>
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <header>
-    <p id="status" role="status">Non collegato · versione 11</p>
+    <p id="status" role="status">Non collegato · versione 12</p>
     <button id="record" hidden>● Registra</button>
     <button id="connect">Collega</button>
     <button id="demo" class="secondary">Demo</button>
@@ -17,6 +17,7 @@
   </header>
   <p id="regen" role="alert" hidden>⚠ Rigenerazione DPF in corso: se puoi, non spegnere il motore.</p>
   <main id="tiles"></main>
+  <p id="tools" hidden><button id="arrange" class="secondary">⇅ Riordina riquadri</button></p>
   <section id="trips" hidden>
     <h2>Viaggi registrati</h2>
     <div class="actions">
@@ -35,13 +36,15 @@
   <!-- A ogni pubblicazione aumentare il numero di versione (?v=) e quello nel testo di stato. -->
   <script type="importmap">
     { "imports": {
-      "./js/obd.js": "./js/obd.js?v=11",
-      "./js/ble.js": "./js/ble.js?v=11",
-      "./js/simulator.js": "./js/simulator.js?v=11",
-      "./js/record.js": "./js/record.js?v=11",
-      "./js/trips.js": "./js/trips.js?v=11"
+      "./js/obd.js": "./js/obd.js?v=12",
+      "./js/ble.js": "./js/ble.js?v=12",
+      "./js/simulator.js": "./js/simulator.js?v=12",
+      "./js/record.js": "./js/record.js?v=12",
+      "./js/trips.js": "./js/trips.js?v=12",
+      "./js/gauge.js": "./js/gauge.js?v=12",
+      "./js/order.js": "./js/order.js?v=12"
     } }
   </script>
-  <script type="module" src="js/app.js?v=11"></script>
+  <script type="module" src="js/app.js?v=12"></script>
 </body>
 </html>
