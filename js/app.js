@@ -1,7 +1,7 @@
 import { Obd, PIDS, dpfZero, retry } from './obd.js';
 import { BleTransport } from './ble.js';
 import { Simulator } from './simulator.js';
-import { createTrip, addRow, saveTrip, fresh } from './record.js';
+import { createTrip, addRow, saveTrip, fresh, REGEN_HOLD } from './record.js';
 import { showTrips } from './trips.js';
 import { hasGauge, gaugeSvg, gaugeAngle } from './gauge.js';
 import * as order from './order.js';
@@ -15,6 +15,7 @@ const tiles = new Map();
 const stored = localStorage.getItem('dpfZero');
 const zeroDpf = dpfZero(stored === null ? null : Number(stored));
 let demoMode = false;
+let lastRegen = 0; // ultimo istante con rigenerazione attiva
 const logLines = [];
 const startLines = []; // fase di avvio: non viene mai scartata
 let starting = false;
@@ -205,7 +206,10 @@ async function poll(obd, available, mine) {
           if (['map', 'boostAbs', 'baro'].includes(def.id) && absolute !== undefined) {
             show('boost', (absolute - (latest.baro ?? 101)) / 100);
           }
-          if (def.id === 'regen') $('regen').hidden = values[i] !== 1;
+          if (def.id === 'regen') {
+            if (values[i] === 1) lastRegen = Date.now();
+            $('regen').hidden = Date.now() - lastRegen >= REGEN_HOLD * 1000;
+          }
         });
       } catch (e) {
         log(describe(e));
@@ -254,6 +258,7 @@ function stop(message, kind) {
   stopRecording();
   $('record').hidden = true;
   $('regen').hidden = true;
+  lastRegen = 0;
   transport?.disconnect();
   transport = null;
   wakeLock?.release().catch(() => {});
@@ -285,7 +290,7 @@ async function start(demo) {
   starting = true;
   logLines.push(...startLines.splice(0));
   logLines.splice(0, logLines.length - 300);
-  log(`Versione 14 · ${demo ? 'demo' : 'collegamento'}`);
+  log(`Versione 15 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {

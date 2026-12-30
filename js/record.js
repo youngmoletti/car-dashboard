@@ -84,7 +84,7 @@ export function summarize(trip) {
     const time = (s) => new Date(trip.start + s * 1000).toLocaleTimeString('it-IT');
     let text = 'non rilevata';
     if (active.length) {
-      text = regen.at(-1)[1] === 1
+      text = regen.at(-1)[0] - active.at(-1)[0] < REGEN_HOLD
         ? `dalle ${time(active[0][0])}, ancora in corso a fine registrazione`
         : `dalle ${time(active[0][0])} alle ${time(active.at(-1)[0])}`;
     }
@@ -92,6 +92,10 @@ export function summarize(trip) {
   }
   return out;
 }
+
+// Durante una rigenerazione il segnale si spegne per qualche secondo (es. in rilascio):
+// la consideriamo finita solo dopo un minuto senza segnale.
+export const REGEN_HOLD = 60; // s
 
 // Toglie i valori non aggiornati di recente: un dato vecchio non va spacciato per attuale.
 export const STALE_AFTER = 10000; // ms

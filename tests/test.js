@@ -140,6 +140,11 @@ addRow(t2, { regen: 0 }, 0);
 addRow(t2, { regen: 1 }, 1000);
 check('rigenerazione interrotta', Object.fromEntries(summarize(t2))['Rigenerazione DPF'].includes('ancora in corso'), true);
 
+addRow(t2, { regen: 0 }, 9000);
+check('pausa breve: rigenerazione non finita', Object.fromEntries(summarize(t2))['Rigenerazione DPF'].includes('ancora in corso'), true);
+addRow(t2, { regen: 0 }, 70000);
+check('dopo un minuto: finita', Object.fromEntries(summarize(t2))['Rigenerazione DPF'].includes('ancora in corso'), false);
+
 // Il simulatore deve essere letto correttamente dal codice vero.
 globalThis.setTimeout ??= (f) => f();
 const { Simulator } = await import('../js/simulator.js');
