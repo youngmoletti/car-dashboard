@@ -1,4 +1,4 @@
-import { Obd, PIDS, dpfZero } from './obd.js';
+import { Obd, PIDS, dpfZero, retry } from './obd.js';
 import { BleTransport } from './ble.js';
 import { Simulator } from './simulator.js';
 import { createTrip, addRow, saveTrip, fresh } from './record.js';
@@ -160,6 +160,7 @@ async function poll(obd, available, mine) {
   let since = performance.now();
 
   while (mine === session) {
+    if (transport.lost) throw new Error('Collegamento perso');
     const batch = slow.length ? [...fast, slow[turn++ % slow.length]] : fast;
     for (const group of batch) {
       if (mine !== session) return;
@@ -178,7 +179,7 @@ async function poll(obd, available, mine) {
         });
       } catch (e) {
         log(describe(e));
-        if (++failures >= 5) throw e;
+        if (transport?.lost || ++failures >= 3) throw e;
       }
     }
     cycles++;
@@ -191,7 +192,34 @@ async function poll(obd, available, mine) {
   }
 }
 
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const withTimeout = (promise, ms) =>
+  Promise.race([promise, pause(ms).then(() => Promise.reject(new Error('Tempo scaduto')))]);
+
+// Riapre il collegamento; la registrazione intanto continua (con celle vuote).
+async function reconnect(obd, mine) {
+  const link = transport;
+  link.disconnect();
+  return retry(
+    async (n) => {
+      status(`Collegamento perso, riconnessione (tentativo ${n})…`, 'error');
+      log(`Riconnessione, tentativo ${n}`);
+      try {
+        await withTimeout(link.open(), 10000);
+        await obd.configure();
+        await obd.send('0100', 15000);
+      } catch (e) {
+        log(describe(e));
+        link.disconnect();
+        throw e;
+      }
+    },
+    { attempts: 40, wait: () => pause(2000), cancelled: () => mine !== session },
+  );
+}
+
 function stop(message, kind) {
+  if (transport) log(`Chiusura: ${message}`);
   session++;
   stopRecording();
   $('record').hidden = true;
@@ -223,8 +251,9 @@ async function start(demo) {
   readAt = {};
   demoMode = demo;
   starting = true;
-  startLines.length = logLines.length = 0;
-  log(`Versione 10 · ${demo ? 'demo' : 'collegamento'}`);
+  logLines.push(...startLines.splice(0));
+  logLines.splice(0, logLines.length - 300);
+  log(`Versione 11 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {
@@ -232,7 +261,7 @@ async function start(demo) {
       ? new Simulator()
       : new BleTransport({
           log,
-          onDisconnect: () => mine === session && stop('Adattatore scollegato', 'error'),
+          onDisconnect: () => log('Collegamento Bluetooth perso'),
         });
     status(demo ? 'Avvio demo…' : 'Ricerca adattatore…');
     if (!demo) await transport.connect();
@@ -259,7 +288,15 @@ async function start(demo) {
     if (tiles.has('map') || tiles.has('boostAbs')) addTile(BOOST);
 
     $('record').hidden = false;
-    await poll(obd, available, mine);
+    while (mine === session) {
+      try {
+        await poll(obd, available, mine);
+      } catch (e) {
+        if (demo || mine !== session) throw e;
+        log(`Lettura interrotta: ${describe(e)}`);
+        if (await reconnect(obd, mine)) log('Riconnesso');
+      }
+    }
   } catch (e) {
     log(`Errore: ${describe(e)}`);
     starting = false;

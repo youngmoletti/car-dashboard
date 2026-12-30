@@ -30,18 +30,31 @@ export class BleTransport {
       optionalServices: SERVICES,
     });
     this.log(`Dispositivo: ${this.device.name ?? 'senza nome'}`);
-    this.device.addEventListener('gattserverdisconnected', () => {
-      this.fail(new Error('Adattatore scollegato'));
-      this.onDisconnect();
-    });
+    this.device.addEventListener('gattserverdisconnected', () => this.handleDrop());
+    await this.open();
+  }
 
+  handleDrop() {
+    this.fail(new Error('Adattatore scollegato'));
+    // Se la chiusura l'abbiamo chiesta noi non è un collegamento perso.
+    if (this.closed || this.lost) return;
+    this.lost = true;
+    this.onDisconnect();
+  }
+
+  // Apre il collegamento col dispositivo già scelto: serve anche per riconnettersi,
+  // senza dover riaprire l'elenco.
+  async open() {
+    this.closed = false;
     this.log('Connessione…');
     const server = await this.device.gatt.connect();
     this.log('Connesso, cerco i servizi…');
     const { notify, write } = await this.findCharacteristics(server);
     this.writer = write;
-    notify.addEventListener('characteristicvaluechanged', (e) => this.receive(e.target.value));
+    this.listener ??= (e) => this.receive(e.target.value);
+    notify.addEventListener('characteristicvaluechanged', this.listener);
     await notify.startNotifications();
+    this.lost = false;
   }
 
   // Cerca un servizio che abbia sia una caratteristica in ricezione sia una in scrittura.
@@ -91,6 +104,8 @@ export class BleTransport {
   }
 
   disconnect() {
+    this.closed = true;
+    this.fail(new Error('Collegamento chiuso'));
     this.device?.gatt?.disconnect();
   }
 }

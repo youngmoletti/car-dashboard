@@ -74,6 +74,20 @@ export function dpfZero(initial = null, settle = 3000) {
   };
 }
 
+// Riprova finché "attempt" riesce, fino a un numero massimo di tentativi.
+export async function retry(attempt, { attempts, wait, cancelled = () => false }) {
+  for (let i = 1; i <= attempts; i++) {
+    await wait();
+    if (cancelled()) return false;
+    try {
+      await attempt(i);
+      return true;
+    } catch (e) {
+      if (i === attempts) throw e;
+    }
+  }
+}
+
 const ERRORS = /UNABLE TO CONNECT|BUS INIT|CAN ERROR|BUS ERROR|STOPPED|\?/;
 
 // Trasforma il testo ricevuto in una lista di messaggi (array di byte),
@@ -137,9 +151,14 @@ export class Obd {
     return this.transport.send(command, timeout);
   }
 
-  async init() {
+  // Impostazioni dell'adattatore: da ripetere dopo ogni riconnessione.
+  async configure() {
     await this.send('ATZ', 6000);
     for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP0']) await this.send(c);
+  }
+
+  async init() {
+    await this.configure();
 
     this.supported = new Set();
     for (let base = 0; base <= 0xc0; base += 0x20) {

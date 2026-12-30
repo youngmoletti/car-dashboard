@@ -1,7 +1,7 @@
 // Esecuzione: gjs -m tests/test.js
 import { createTrip, addRow, saveTrip, loadTrips, toCsv, downsample, MAX_TRIPS, summarize, fresh } from '../js/record.js';
 import { BleTransport } from '../js/ble.js';
-import { Obd, PIDS, assertReadOnly, dpfZero, messages, dataFor, supportedFrom } from '../js/obd.js';
+import { Obd, PIDS, assertReadOnly, dpfZero, retry, messages, dataFor, supportedFrom } from '../js/obd.js';
 
 let failed = 0;
 function check(name, actual, expected) {
@@ -103,6 +103,22 @@ const twin = new Obd({ send: async () => (requests++, '417803050E04A700000000') 
 check('un comando, due sensori', [(await twin.readGroup([pid('egt'), pid('egt2')])).map(Math.round), requests], [[89, 79], 1]);
 
 check('dati vecchi scartati', fresh({ rpm: 950, rail: 248 }, { rpm: 20000, rail: 1000 }, 21000), { rpm: 950 });
+
+// Riconnessione
+let tries = 0;
+const ok = await retry(async () => { if (++tries < 3) throw new Error('no'); }, { attempts: 5, wait: async () => {} });
+check('riprova finché riesce', [ok, tries], [true, 3]);
+check('annullata', await retry(async () => {}, { attempts: 5, wait: async () => {}, cancelled: () => true }), false);
+
+let drops = 0;
+const link = new BleTransport({ log() {}, onDisconnect: () => drops++ });
+link.disconnect();
+link.handleDrop();
+check('chiusura voluta non è una perdita', [drops, !!link.lost], [0, false]);
+link.closed = false;
+link.handleDrop();
+link.handleDrop();
+check('perdita segnalata una volta', [drops, link.lost], [1, true]);
 
 // Il simulatore deve essere letto correttamente dal codice vero.
 globalThis.setTimeout ??= (f) => f();
