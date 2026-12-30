@@ -1,0 +1,72 @@
+// Esecuzione: gjs -m tests/test.js
+import { BleTransport } from '../js/ble.js';
+import { Obd, PIDS, assertReadOnly, messages, dataFor, supportedFrom } from '../js/obd.js';
+
+let failed = 0;
+function check(name, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  if (!ok) failed++;
+  print(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : `: ${JSON.stringify(actual)} != ${JSON.stringify(expected)}`}`);
+}
+
+const pid = (id) => PIDS.find((p) => p.id === id);
+
+check('riga singola', dataFor('410C1AF8\r\r', 0x0c), [[0x1a, 0xf8]]);
+check('giri', pid('rpm').decode([0x1a, 0xf8]), 1726);
+check('due centraline', dataFor('410D32\r410D33\r', 0x0d), [[0x32], [0x33]]);
+check('ricerca protocollo', dataFor('SEARCHING...\r4100BE3EA813\r', 0x00), [[0xbe, 0x3e, 0xa8, 0x13]]);
+check('nessun dato', messages('NO DATA\r'), []);
+check('più righe', messages('00B\r0:417801089800\r1:0000000000AAAA\r'), [[0x41, 0x78, 1, 8, 0x98, 0, 0, 0, 0, 0, 0]]);
+check('gas di scarico', pid('egt').decode([0x01, 0x08, 0x98, 0, 0]), 180);
+check('secondo sensore', pid('dpf').decode([0x02, 0, 0, 0x08, 0x98]), 180);
+check('PID supportati', supportedFrom(0, [0x80, 0x00, 0x00, 0x01]), [1, 32]);
+
+// Centralina finta per init e lettura.
+const replies = {
+  ATRV: '12.4V', '0100': '410000180000', '01051': '41057B', '010C1': 'NO DATA',
+};
+const obd = new Obd({ send: async (c) => replies[c] ?? 'OK' });
+check('init', (await obd.init()).map((p) => p.id), ['rpm', 'speed']);
+check('lettura', await obd.read(pid('coolant')), 83);
+check('lettura senza dati', await obd.read(pid('rpm')), null);
+check('tensione', await obd.voltage(), 12.4);
+
+const silent = new Obd({ send: async () => 'UNABLE TO CONNECT' });
+let error = '';
+try { await silent.init(); } catch (e) { error = e.message; }
+check('quadro spento', error.includes('UNABLE TO CONNECT'), true);
+
+const allowed = (c) => { try { assertReadOnly(c); return true; } catch { return false; } };
+// Cancellazione errori, scrittura, comandi di servizio, header personalizzati, comandi concatenati.
+for (const c of ['04', '08', '2EF190', '31010203', '1101', '14FFFFFF', '2701', '1003', 'ATSH6F1', 'ATPP', '010C\r04', '010C\n', '']) {
+  check(`bloccato ${JSON.stringify(c)}`, allowed(c), false);
+}
+
+// Tutto ciò che l'app invia davvero passa il controllo.
+const sent = [];
+const spy = new Obd({ send: async (c) => (sent.push(c), c.startsWith('01') ? '4100FFFFFFFF\r4120FFFFFFFF\r4140FFFFFFFF\r4160FFFFFFFF' : 'OK') });
+for (const def of await spy.init()) await spy.read(def);
+await spy.voltage();
+check('comandi dell\'app ammessi', sent.filter((c) => !allowed(c)), []);
+
+// Il trasporto Bluetooth rifiuta prima di trasmettere.
+let written = 0;
+const ble = new BleTransport({ log() {}, onDisconnect() {} });
+ble.writer = { properties: {}, writeValue: async () => written++ };
+let refused = false;
+try { await ble.send('04', 100); } catch { refused = true; }
+check('Bluetooth: nulla trasmesso', [refused, written], [true, 0]);
+
+// Il simulatore deve essere letto correttamente dal codice vero.
+globalThis.setTimeout ??= (f) => f();
+const { Simulator } = await import('../js/simulator.js');
+const demo = new Obd(new Simulator());
+const available = await demo.init();
+check('demo: parametri', available.length, 13);
+for (const def of available) {
+  const v = await demo.read(def);
+  check(`demo: ${def.id}`, Number.isFinite(v), true);
+}
+
+print(failed ? `${failed} test falliti` : 'Tutti i test superati');
+if (failed) imports.system.exit(1);

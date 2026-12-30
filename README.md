@@ -1,0 +1,21 @@
+# Car Dashboard
+
+Dashboard live per BMW F20 116d (2015) con adattatore vLinker BM+ (Bluetooth LE).
+Web app senza dipendenze né compilazione.
+
+## Regola: sola lettura, sempre
+L'app non deve mai scrivere sulle centraline. `assertReadOnly` in `js/obd.js` lascia passare
+solo il modo OBD-II 01 (dati in tempo reale) e pochi comandi di configurazione dell'adattatore.
+Ogni trasmissione Bluetooth passa da quel controllo.
+
+## Sul PC
+    python3 -m http.server 8000
+Poi apri http://localhost:8000/?demo
+
+Test: `gjs -m tests/test.js`
+
+## Sull'iPhone
+1. Pubblica la cartella su un sito HTTPS (es. GitHub Pages).
+2. Installa **Bluefy** dall'App Store e apri l'indirizzo.
+3. Inserisci l'adattatore nella presa OBD, accendi il quadro, premi **Collega**.
+4. Se qualcosa non va: apri **Diagnostica** e copia il registro.

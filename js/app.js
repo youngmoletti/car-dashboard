@@ -1,0 +1,187 @@
+import { Obd, PIDS } from './obd.js';
+import { BleTransport } from './ble.js';
+import { Simulator } from './simulator.js';
+
+const HISTORY = 60;
+const BOOST = { id: 'boost', label: 'Sovralimentazione', unit: 'bar', decimals: 2 };
+
+const $ = (id) => document.getElementById(id);
+const tiles = new Map();
+const logLines = [];
+let session = 0;
+let transport = null;
+let wakeLock = null;
+
+function log(line) {
+  logLines.push(`${new Date().toLocaleTimeString('it-IT')} ${line}`);
+  if (logLines.length > 300) logLines.shift();
+  if ($('diagnostics').open) $('log').textContent = logLines.join('\n');
+}
+
+function status(text, kind = '') {
+  $('status').textContent = text;
+  $('status').className = kind;
+}
+
+// Avvisi: sempre testo + simbolo, mai solo colore.
+function alertFor(id, v) {
+  if (id === 'coolant') {
+    if (v >= 112) return ['critical', '⚠ Troppo calda'];
+    if (v < 70) return ['info', '❄ Motore freddo'];
+  }
+  if (id === 'oil' && v >= 130) return ['critical', '⚠ Troppo calda'];
+  if (id === 'voltage' && v < 11.5) return ['warning', '⚠ Bassa'];
+  return ['', ''];
+}
+
+function addTile(def) {
+  const el = document.createElement('article');
+  el.className = def.hero ? 'tile hero' : 'tile';
+  el.innerHTML = `
+    <h2>${def.label}</h2>
+    <p><span class="value">–</span> <span class="unit">${def.unit}</span></p>
+    <p class="alert"></p>
+    <svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline/></svg>
+    <p class="range"></p>`;
+  $('tiles').append(el);
+  tiles.set(def.id, { def, el, history: [], min: Infinity, max: -Infinity });
+}
+
+function show(id, v) {
+  const tile = tiles.get(id);
+  if (!tile || v === null) return;
+  const { def, el, history } = tile;
+  const fmt = (n) =>
+    n.toLocaleString('it-IT', { minimumFractionDigits: def.decimals ?? 0, maximumFractionDigits: def.decimals ?? 0 });
+
+  history.push(v);
+  if (history.length > HISTORY) history.shift();
+  tile.min = Math.min(tile.min, v);
+  tile.max = Math.max(tile.max, v);
+
+  el.querySelector('.value').textContent = fmt(v);
+  el.querySelector('.range').textContent = `min ${fmt(tile.min)} · max ${fmt(tile.max)}`;
+
+  const [kind, text] = alertFor(id, v);
+  el.dataset.alert = kind;
+  el.querySelector('.alert').textContent = text;
+
+  const low = Math.min(...history);
+  const span = Math.max(...history) - low || 1;
+  const points = history.map((n, i) => `${(i / (HISTORY - 1)) * 100},${22 - ((n - low) / span) * 20}`);
+  el.querySelector('polyline').setAttribute('points', points.join(' '));
+}
+
+// I valori veloci a ogni giro, quelli lenti (temperature, ecc.) uno per giro.
+async function poll(obd, available, mine) {
+  const fast = available.filter((p) => p.fast);
+  const slow = available.filter((p) => !p.fast);
+  if (!available.some((p) => p.id === 'voltage')) slow.push({ id: 'voltage', adapter: true });
+
+  const latest = {};
+  let turn = 0;
+  let failures = 0;
+  let cycles = 0;
+  let since = performance.now();
+
+  while (mine === session) {
+    const batch = slow.length ? [...fast, slow[turn++ % slow.length]] : fast;
+    for (const def of batch) {
+      if (mine !== session) return;
+      try {
+        const v = def.adapter ? await obd.voltage() : await obd.read(def);
+        failures = 0;
+        if (v === null) continue;
+        latest[def.id] = v;
+        show(def.id, v);
+        if ((def.id === 'map' || def.id === 'baro') && latest.map !== undefined) {
+          show('boost', (latest.map - (latest.baro ?? 101)) / 100);
+        }
+      } catch (e) {
+        log(e.message);
+        if (++failures >= 5) throw e;
+      }
+    }
+    cycles++;
+    const elapsed = performance.now() - since;
+    if (elapsed > 2000) {
+      status(`${transport instanceof Simulator ? 'DEMO, dati finti' : 'Collegato'} · ${((cycles * 1000) / elapsed).toFixed(1)} letture/s`, 'ok');
+      cycles = 0;
+      since = performance.now();
+    }
+  }
+}
+
+function stop(message, kind) {
+  session++;
+  transport?.disconnect();
+  transport = null;
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
+  $('connect').hidden = $('demo').hidden = false;
+  $('stop').hidden = true;
+  status(message, kind);
+}
+
+// Registra ogni comando e risposta nel pannello di diagnostica.
+const logged = (t) => ({
+  async send(command, timeout) {
+    const reply = await t.send(command, timeout);
+    log(`${command} → ${reply.trim().replace(/[\r\n]+/g, ' | ')}`);
+    return reply;
+  },
+});
+
+async function start(demo) {
+  const mine = ++session;
+  $('connect').hidden = $('demo').hidden = true;
+  $('stop').hidden = false;
+  tiles.clear();
+  $('tiles').replaceChildren();
+
+  try {
+    transport = demo
+      ? new Simulator()
+      : new BleTransport({
+          log,
+          onDisconnect: () => mine === session && stop('Adattatore scollegato', 'error'),
+        });
+    status(demo ? 'Avvio demo…' : 'Ricerca adattatore…');
+    if (!demo) await transport.connect();
+    if (mine !== session) return;
+
+    // Lo schermo resta acceso, se il browser lo permette.
+    navigator.bluetooth?.setScreenDimEnabled?.(true);
+    wakeLock = await navigator.wakeLock?.request('screen').catch(() => null);
+
+    status('Interrogazione della centralina…');
+    const obd = new Obd(logged(transport));
+    const available = await obd.init();
+    if (mine !== session) return;
+    log(`PID supportati: ${[...obd.supported].map((p) => p.toString(16).padStart(2, '0')).join(' ')}`);
+
+    available.forEach(addTile);
+    if (!tiles.has('voltage')) addTile(PIDS.find((p) => p.id === 'voltage'));
+    if (tiles.has('map')) addTile(BOOST);
+
+    await poll(obd, available, mine);
+  } catch (e) {
+    log(e.message);
+    if (mine === session) stop(e.name === 'NotFoundError' ? 'Nessun dispositivo scelto' : e.message, 'error');
+  }
+}
+
+$('connect').addEventListener('click', () => start(false));
+$('demo').addEventListener('click', () => start(true));
+$('stop').addEventListener('click', () => stop('Scollegato'));
+$('diagnostics').addEventListener('toggle', () => ($('log').textContent = logLines.join('\n')));
+$('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(logLines.join('\n'));
+    $('copy').textContent = 'Copiato';
+  } catch {
+    $('copy').textContent = 'Copia non riuscita: seleziona il testo';
+  }
+});
+
+if (new URLSearchParams(location.search).has('demo')) start(true);
