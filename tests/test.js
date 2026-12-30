@@ -24,6 +24,9 @@ check('auto: gas di scarico', [pid('egt').decode(real), pid('egt2').decode(real)
 check('turbo', pid('boostAbs').decode([0x03, 0x0c, 0xa0, 0x0c, 0xa0]), 101);
 check('DPF con segno', pid('dpfDelta').decode([0x01, 0xff, 0x9c]), -1);
 check('campo non valido', pid('railExt').decode([0x00, 0, 0, 0, 0]), null);
+const car = (raw, p) => pid(p).decode(dataFor(raw, pid(p).pid)[0]);
+check('auto: turbo', Math.round(car('00C\r0:41700200000C\r1:A90000000000AA\r', 'boostAbs')), 101);
+check('auto: rail', car('00D\r0:416D0200000B\r1:A4000000000000\r', 'railExt'), 298);
 check('PID supportati', supportedFrom(0, [0x80, 0x00, 0x00, 0x01]), [1, 32]);
 
 // Centralina finta per init e lettura.

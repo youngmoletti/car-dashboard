@@ -151,7 +151,7 @@ async function start(demo) {
   tiles.clear();
   starting = true;
   startLines.length = logLines.length = 0;
-  log(`Versione 5 · ${demo ? 'demo' : 'collegamento'}`);
+  log(`Versione 6 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {

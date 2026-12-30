@@ -14,7 +14,7 @@ function exhaustTemp(d, nth = 0) {
 }
 
 // PID diesel estesi: il primo byte indica quali campi sono validi.
-// DA VERIFICARE sulle risposte reali dell'auto.
+// Turbo e rail verificati al minimo sulla F20 116d; DPF ancora da verificare.
 const boostActual = (d) => (d[0] & 0x02 ? word(d, 3) / 32 : null); // kPa assoluti
 const railActual = (d) => (d[0] & 0x02 ? word(d, 3) / 10 : null); // bar
 const dpfDelta = (d) => (d[0] & 0x01 ? ((word(d, 1) << 16) >> 16) / 100 : null); // kPa, con segno
@@ -24,7 +24,7 @@ export const PIDS = [
   { id: 'rpm', pid: 0x0c, label: 'Giri motore', unit: 'giri/min', fast: true, hero: true, bytes: 2, max: 5500, decode: (d) => word(d) / 4 },
   { id: 'speed', pid: 0x0d, label: 'Velocità', unit: 'km/h', fast: true, hero: true, bytes: 1, max: 220, decode: (d) => d[0] },
   { id: 'map', pid: 0x0b, label: 'Pressione aspirazione', unit: 'kPa', fast: true, bytes: 1, decode: (d) => d[0] },
-  { id: 'boostAbs', pid: 0x70, label: 'Pressione turbo (da verificare)', unit: 'kPa', fast: true, bytes: 5, multi: true, decode: boostActual },
+  { id: 'boostAbs', pid: 0x70, label: 'Pressione turbo (assoluta)', unit: 'kPa', fast: true, bytes: 5, multi: true, decode: boostActual },
   { id: 'pedal', pid: 0x49, label: 'Acceleratore', unit: '%', fast: true, bytes: 1, decode: percent },
   { id: 'load', pid: 0x04, label: 'Carico motore', unit: '%', fast: true, bytes: 1, decode: percent },
   { id: 'coolant', pid: 0x05, label: 'Liquido refrigerante', unit: '°C', bytes: 1, decode: temp },
@@ -33,7 +33,7 @@ export const PIDS = [
   { id: 'ambient', pid: 0x46, label: 'Temperatura esterna', unit: '°C', bytes: 1, decode: temp },
   { id: 'maf', pid: 0x10, label: 'Flusso aria', unit: 'g/s', bytes: 2, decimals: 1, decode: (d) => word(d) / 100 },
   { id: 'rail', pid: 0x23, label: 'Pressione rail', unit: 'bar', bytes: 2, decode: (d) => word(d) / 10 },
-  { id: 'railExt', pid: 0x6d, label: 'Pressione rail (da verificare)', unit: 'bar', bytes: 5, multi: true, decode: railActual },
+  { id: 'railExt', pid: 0x6d, label: 'Pressione rail', unit: 'bar', bytes: 5, multi: true, decode: railActual },
   { id: 'dpfDelta', pid: 0x7a, label: 'DPF: salto di pressione (da verificare)', unit: 'kPa', decimals: 2, bytes: 3, multi: true, decode: dpfDelta },
   { id: 'regen', pid: 0x8b, label: 'Rigenerazione DPF (da verificare)', unit: '', text: ['No', 'In corso'], bytes: 2, multi: true, decode: (d) => (d[0] & 0x01 ? d[1] & 1 : null) },
   { id: 'egt', pid: 0x78, label: 'Gas di scarico 1', unit: '°C', bytes: 3, multi: true, decode: (d) => exhaustTemp(d) },
