@@ -9,7 +9,7 @@
 </head>
 <body>
   <header>
-    <p id="status" role="status">Non collegato</p>
+    <p id="status" role="status">Non collegato · versione 3</p>
     <button id="connect">Collega</button>
     <button id="demo" class="secondary">Demo</button>
     <button id="stop" class="secondary" hidden>Stop</button>
@@ -20,6 +20,14 @@
     <button id="copy" class="secondary">Copia registro</button>
     <pre id="log"></pre>
   </details>
-  <script type="module" src="js/app.js"></script>
+  <!-- A ogni pubblicazione aumentare il numero di versione (?v=) e quello nel testo di stato. -->
+  <script type="importmap">
+    { "imports": {
+      "./js/obd.js": "./js/obd.js?v=3",
+      "./js/ble.js": "./js/ble.js?v=3",
+      "./js/simulator.js": "./js/simulator.js?v=3"
+    } }
+  </script>
+  <script type="module" src="js/app.js?v=3"></script>
 </body>
 </html>

@@ -145,7 +145,7 @@ async function start(demo) {
   $('connect').hidden = $('demo').hidden = true;
   $('stop').hidden = false;
   tiles.clear();
-  log(`Versione 2 · ${demo ? 'demo' : 'collegamento'}`);
+  log(`Versione 3 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {
