@@ -82,7 +82,13 @@ export function summarize(trip) {
   if (regen.length) {
     const active = regen.filter((p) => p[1] === 1);
     const time = (s) => new Date(trip.start + s * 1000).toLocaleTimeString('it-IT');
-    out.push(['Rigenerazione DPF', active.length ? `rilevata dalle ${time(active[0][0])} alle ${time(active.at(-1)[0])}` : 'non rilevata']);
+    let text = 'non rilevata';
+    if (active.length) {
+      text = regen.at(-1)[1] === 1
+        ? `dalle ${time(active[0][0])}, ancora in corso a fine registrazione`
+        : `dalle ${time(active[0][0])} alle ${time(active.at(-1)[0])}`;
+    }
+    out.push(['Rigenerazione DPF', text]);
   }
   return out;
 }

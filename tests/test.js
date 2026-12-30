@@ -135,6 +135,11 @@ check('riquadri assenti ricordati', load(kept), ['b', 'a', 'oil']);
 check('fascia', [inBand('coolant', 79), inBand('coolant', 80), inBand('boost', 1)], [false, true, false]);
 check('quota e scala', [share('rpm', [900, 1600, 2000, 3000]), range('coolant', [59, 70])], [0.5, [59, 100]]);
 
+const t2 = createTrip([{ id: 'regen' }], 0);
+addRow(t2, { regen: 0 }, 0);
+addRow(t2, { regen: 1 }, 1000);
+check('rigenerazione interrotta', Object.fromEntries(summarize(t2))['Rigenerazione DPF'].includes('ancora in corso'), true);
+
 // Il simulatore deve essere letto correttamente dal codice vero.
 globalThis.setTimeout ??= (f) => f();
 const { Simulator } = await import('../js/simulator.js');

@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
   <title>Car Dashboard</title>
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
   <header>
-    <p id="status" role="status">Non collegato · versione 13</p>
+    <p id="status" role="status">Non collegato · versione 14</p>
     <button id="record" hidden>● Registra</button>
     <button id="connect">Collega</button>
     <button id="demo" class="secondary">Demo</button>
     <button id="stop" class="secondary" hidden>Stop</button>
   </header>
-  <p id="regen" role="alert" hidden>⚠ Rigenerazione DPF in corso: se puoi, non spegnere il motore.</p>
+  <p id="regen" role="alert" hidden>⚠ Rigenerazione DPF in corso: se puoi, continua a guidare finché questo avviso sparisce.</p>
   <main id="tiles"></main>
   <p id="tools" hidden><button id="arrange" class="secondary">⇅ Riordina riquadri</button></p>
   <section id="trips" hidden>
@@ -36,16 +36,16 @@
   <!-- A ogni pubblicazione aumentare il numero di versione (?v=) e quello nel testo di stato. -->
   <script type="importmap">
     { "imports": {
-      "./js/obd.js": "./js/obd.js?v=13",
-      "./js/ble.js": "./js/ble.js?v=13",
-      "./js/simulator.js": "./js/simulator.js?v=13",
-      "./js/record.js": "./js/record.js?v=13",
-      "./js/trips.js": "./js/trips.js?v=13",
-      "./js/gauge.js": "./js/gauge.js?v=13",
-      "./js/order.js": "./js/order.js?v=13",
-      "./js/bands.js": "./js/bands.js?v=13"
+      "./js/obd.js": "./js/obd.js?v=14",
+      "./js/ble.js": "./js/ble.js?v=14",
+      "./js/simulator.js": "./js/simulator.js?v=14",
+      "./js/record.js": "./js/record.js?v=14",
+      "./js/trips.js": "./js/trips.js?v=14",
+      "./js/gauge.js": "./js/gauge.js?v=14",
+      "./js/order.js": "./js/order.js?v=14",
+      "./js/bands.js": "./js/bands.js?v=14"
     } }
   </script>
-  <script type="module" src="js/app.js?v=13"></script>
+  <script type="module" src="js/app.js?v=14"></script>
 </body>
 </html>
