@@ -42,7 +42,7 @@ export class Simulator {
       0x42: hex((14.2 + Math.sin(t / 3) * 0.2) * 1000, 2),
       0x46: hex(8 + 40),
       0x49: hex((0.15 + pedal) * 255),
-      0x78: '01' + hex((220 + pedal * 300 + 40) * 10, 2),
+      0x78: '03' + hex((220 + pedal * 300 + 40) * 10, 2) + hex((180 + pedal * 200 + 40) * 10, 2),
     };
     if (!(pid in values)) return 'NO DATA';
     return `41${hex(pid)}${values[pid]}`;

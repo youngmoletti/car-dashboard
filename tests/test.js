@@ -19,6 +19,8 @@ check('nessun dato', messages('NO DATA\r'), []);
 check('più righe', messages('00B\r0:417801089800\r1:0000000000AAAA\r'), [[0x41, 0x78, 1, 8, 0x98, 0, 0, 0, 0, 0, 0]]);
 check('gas di scarico', pid('egt').decode([0x01, 0x08, 0x98, 0, 0]), 180);
 check('secondo sensore', pid('dpf').decode([0x02, 0, 0, 0x08, 0x98]), 180);
+const real = dataFor('00B\r0:417803050E04\r1:A700000000AAAA\r', 0x78)[0];
+check('auto: gas di scarico', [pid('egt').decode(real), pid('egt2').decode(real)].map(Math.round), [89, 79]);
 check('PID supportati', supportedFrom(0, [0x80, 0x00, 0x00, 0x01]), [1, 32]);
 
 // Centralina finta per init e lettura.
@@ -62,7 +64,7 @@ globalThis.setTimeout ??= (f) => f();
 const { Simulator } = await import('../js/simulator.js');
 const demo = new Obd(new Simulator());
 const available = await demo.init();
-check('demo: parametri', available.length, 13);
+check('demo: parametri', available.length, 14);
 for (const def of available) {
   const v = await demo.read(def);
   check(`demo: ${def.id}`, Number.isFinite(v), true);

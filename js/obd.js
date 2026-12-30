@@ -5,9 +5,10 @@ const percent = (d) => (d[0] * 100) / 255;
 const temp = (d) => d[0] - 40;
 
 // PID 0x78 e 0x7C: il primo byte dice quali sensori sono presenti, poi 2 byte ciascuno.
-function exhaustTemp(d) {
+function exhaustTemp(d, nth = 0) {
+  let found = 0;
   for (let i = 0; i < 4; i++) {
-    if (d[0] & (1 << i) && d.length >= 3 + i * 2) return word(d, 1 + i * 2) / 10 - 40;
+    if (d[0] & (1 << i) && d.length >= 3 + i * 2 && found++ === nth) return word(d, 1 + i * 2) / 10 - 40;
   }
   return null;
 }
@@ -25,8 +26,9 @@ export const PIDS = [
   { id: 'ambient', pid: 0x46, label: 'Temperatura esterna', unit: '°C', bytes: 1, decode: temp },
   { id: 'maf', pid: 0x10, label: 'Flusso aria', unit: 'g/s', bytes: 2, decimals: 1, decode: (d) => word(d) / 100 },
   { id: 'rail', pid: 0x23, label: 'Pressione rail', unit: 'bar', bytes: 2, decode: (d) => word(d) / 10 },
-  { id: 'egt', pid: 0x78, label: 'Gas di scarico', unit: '°C', bytes: 3, multi: true, decode: exhaustTemp },
-  { id: 'dpf', pid: 0x7c, label: 'Temperatura DPF', unit: '°C', bytes: 3, multi: true, decode: exhaustTemp },
+  { id: 'egt', pid: 0x78, label: 'Gas di scarico 1', unit: '°C', bytes: 3, multi: true, decode: (d) => exhaustTemp(d) },
+  { id: 'egt2', pid: 0x78, label: 'Gas di scarico 2', unit: '°C', bytes: 5, multi: true, decode: (d) => exhaustTemp(d, 1) },
+  { id: 'dpf', pid: 0x7c, label: 'Temperatura DPF', unit: '°C', bytes: 3, multi: true, decode: (d) => exhaustTemp(d) },
   { id: 'cat', pid: 0x3c, label: 'Catalizzatore', unit: '°C', bytes: 2, decode: (d) => word(d) / 10 - 40 },
   { id: 'baro', pid: 0x33, label: 'Pressione atmosferica', unit: 'kPa', bytes: 1, decode: (d) => d[0] },
   { id: 'fuel', pid: 0x2f, label: 'Livello carburante', unit: '%', bytes: 1, decode: percent },
@@ -110,7 +112,7 @@ export class Obd {
     for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP0']) await this.send(c);
 
     this.supported = new Set();
-    for (let base = 0; base <= 0x60; base += 0x20) {
+    for (let base = 0; base <= 0xc0; base += 0x20) {
       // La prima richiesta può metterci di più: l'adattatore cerca il protocollo.
       const raw = await this.send('01' + hex2(base), base === 0 ? 15000 : 3000);
       const replies = dataFor(raw, base);

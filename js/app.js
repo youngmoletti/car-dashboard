@@ -8,14 +8,17 @@ const BOOST = { id: 'boost', label: 'Sovralimentazione', unit: 'bar', decimals: 
 const $ = (id) => document.getElementById(id);
 const tiles = new Map();
 const logLines = [];
+const startLines = []; // fase di avvio: non viene mai scartata
+let starting = false;
+const fullLog = () => [...startLines, '…', ...logLines].join('\n');
 let session = 0;
 let transport = null;
 let wakeLock = null;
 
 function log(line) {
-  logLines.push(`${new Date().toLocaleTimeString('it-IT')} ${line}`);
+  (starting ? startLines : logLines).push(`${new Date().toLocaleTimeString('it-IT')} ${line}`);
   if (logLines.length > 300) logLines.shift();
-  if ($('diagnostics').open) $('log').textContent = logLines.join('\n');
+  if ($('diagnostics').open) $('log').textContent = fullLog();
 }
 
 // Bluefy a volte segnala gli errori con un testo semplice o un numero, senza "message".
@@ -145,7 +148,9 @@ async function start(demo) {
   $('connect').hidden = $('demo').hidden = true;
   $('stop').hidden = false;
   tiles.clear();
-  log(`Versione 3 · ${demo ? 'demo' : 'collegamento'}`);
+  starting = true;
+  startLines.length = logLines.length = 0;
+  log(`Versione 4 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {
@@ -169,6 +174,7 @@ async function start(demo) {
     if (mine !== session) return;
     log(`PID supportati: ${[...obd.supported].map((p) => p.toString(16).padStart(2, '0')).join(' ')}`);
 
+    starting = false;
     available.forEach(addTile);
     if (!tiles.has('voltage')) addTile(PIDS.find((p) => p.id === 'voltage'));
     if (tiles.has('map')) addTile(BOOST);
@@ -176,6 +182,7 @@ async function start(demo) {
     await poll(obd, available, mine);
   } catch (e) {
     log(`Errore: ${describe(e)}`);
+    starting = false;
     $('diagnostics').open = true;
     if (mine === session) stop(e?.name === 'NotFoundError' ? 'Nessun dispositivo scelto' : describe(e), 'error');
   }
@@ -184,10 +191,10 @@ async function start(demo) {
 $('connect').addEventListener('click', () => start(false));
 $('demo').addEventListener('click', () => start(true));
 $('stop').addEventListener('click', () => stop('Scollegato'));
-$('diagnostics').addEventListener('toggle', () => ($('log').textContent = logLines.join('\n')));
+$('diagnostics').addEventListener('toggle', () => ($('log').textContent = fullLog()));
 $('copy').addEventListener('click', async () => {
   try {
-    await navigator.clipboard.writeText(logLines.join('\n'));
+    await navigator.clipboard.writeText(fullLog());
     $('copy').textContent = 'Copiato';
   } catch {
     $('copy').textContent = 'Copia non riuscita: seleziona il testo';
