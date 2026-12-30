@@ -70,8 +70,8 @@ function show(id, v) {
   tile.min = Math.min(tile.min, v);
   tile.max = Math.max(tile.max, v);
 
-  el.querySelector('.value').textContent = fmt(v);
-  el.querySelector('.range').textContent = `min ${fmt(tile.min)} · max ${fmt(tile.max)}`;
+  el.querySelector('.value').textContent = def.text ? def.text[v] : fmt(v);
+  el.querySelector('.range').textContent = def.text ? '' : `min ${fmt(tile.min)} · max ${fmt(tile.max)}`;
 
   const [kind, text] = alertFor(id, v);
   el.dataset.alert = kind;
@@ -105,8 +105,9 @@ async function poll(obd, available, mine) {
         if (v === null) continue;
         latest[def.id] = v;
         show(def.id, v);
-        if ((def.id === 'map' || def.id === 'baro') && latest.map !== undefined) {
-          show('boost', (latest.map - (latest.baro ?? 101)) / 100);
+        const absolute = latest.map ?? latest.boostAbs;
+        if (['map', 'boostAbs', 'baro'].includes(def.id) && absolute !== undefined) {
+          show('boost', (absolute - (latest.baro ?? 101)) / 100);
         }
       } catch (e) {
         log(describe(e));
@@ -150,7 +151,7 @@ async function start(demo) {
   tiles.clear();
   starting = true;
   startLines.length = logLines.length = 0;
-  log(`Versione 4 · ${demo ? 'demo' : 'collegamento'}`);
+  log(`Versione 5 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {
@@ -174,10 +175,16 @@ async function start(demo) {
     if (mine !== session) return;
     log(`PID supportati: ${[...obd.supported].map((p) => p.toString(16).padStart(2, '0')).join(' ')}`);
 
+    // Campioni grezzi (sola lettura) per controllare le formule dei PID estesi.
+    const raw = logged(transport);
+    for (const pid of [0x69, 0x6d, 0x70, 0x7a, 0x8b, 0x8c]) {
+      if (obd.supported.has(pid)) await raw.send(`01${pid.toString(16).toUpperCase()}`, 3000).catch((e) => log(describe(e)));
+    }
+    if (mine !== session) return;
     starting = false;
     available.forEach(addTile);
     if (!tiles.has('voltage')) addTile(PIDS.find((p) => p.id === 'voltage'));
-    if (tiles.has('map')) addTile(BOOST);
+    if (tiles.has('map') || tiles.has('boostAbs')) addTile(BOOST);
 
     await poll(obd, available, mine);
   } catch (e) {

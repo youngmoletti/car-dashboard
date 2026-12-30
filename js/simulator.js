@@ -1,6 +1,6 @@
 // Finto adattatore per provare la dashboard senza auto. I valori sono inventati.
 
-const SUPPORTED = [0x04, 0x05, 0x0b, 0x0c, 0x0d, 0x0f, 0x10, 0x20, 0x23, 0x33, 0x40, 0x42, 0x46, 0x49, 0x60, 0x78];
+const SUPPORTED = [0x04, 0x05, 0x0b, 0x0c, 0x0d, 0x0f, 0x10, 0x20, 0x23, 0x33, 0x40, 0x42, 0x46, 0x49, 0x60, 0x6d, 0x70, 0x78, 0x7a, 0x80, 0x8b];
 
 const hex = (n, bytes = 1) =>
   Math.round(Math.max(0, Math.min(n, 256 ** bytes - 1))).toString(16).padStart(bytes * 2, '0').toUpperCase();
@@ -42,6 +42,10 @@ export class Simulator {
       0x42: hex((14.2 + Math.sin(t / 3) * 0.2) * 1000, 2),
       0x46: hex(8 + 40),
       0x49: hex((0.15 + pedal) * 255),
+      0x6d: '03' + hex(3000 + pedal * 13000, 2) + hex(3000 + pedal * 13000, 2),
+      0x70: '03' + hex((101 + pedal * 130) * 32, 2) + hex((101 + pedal * 130) * 32, 2),
+      0x7a: '01' + hex((0.5 + pedal * 6) * 100, 2),
+      0x8b: '0100',
       0x78: '03' + hex((220 + pedal * 300 + 40) * 10, 2) + hex((180 + pedal * 200 + 40) * 10, 2),
     };
     if (!(pid in values)) return 'NO DATA';
