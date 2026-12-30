@@ -4,6 +4,7 @@ import { Simulator } from './simulator.js';
 import { createTrip, addRow, saveTrip, fresh, REGEN_HOLD } from './record.js';
 import { showTrips } from './trips.js';
 import { hasGauge, gaugeSvg, gaugeAngle } from './gauge.js';
+import { createTracker, saveEntry, loadHistory, describeHistory } from './regen.js';
 import * as order from './order.js';
 import { BANDS, inBand, range } from './bands.js';
 
@@ -15,6 +16,7 @@ const tiles = new Map();
 const stored = localStorage.getItem('dpfZero');
 const zeroDpf = dpfZero(stored === null ? null : Number(stored));
 let demoMode = false;
+let trackRegen = createTracker();
 let lastRegen = 0; // ultimo istante con rigenerazione attiva
 const logLines = [];
 const startLines = []; // fase di avvio: non viene mai scartata
@@ -158,6 +160,20 @@ function show(id, v) {
   el.querySelector('polyline').setAttribute('points', points.join(' '));
 }
 
+function showHistory() {
+  const rows = describeHistory(loadHistory(localStorage), Date.now());
+  $('history').hidden = !rows.length;
+  $('regens').replaceChildren(
+    ...rows.map(({ start, state, detail }) => {
+      const item = document.createElement('li');
+      const when = new Date(start).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
+      item.innerHTML = '<span></span><span></span><small></small>';
+      [when, state, detail].forEach((text, i) => (item.children[i].textContent = text));
+      return item;
+    }),
+  );
+}
+
 function arrangeTiles() {
   const ids = order.sortIds([...$('tiles').children].map((el) => el.dataset.id), order.load(localStorage));
   ids.forEach((id) => $('tiles').append(tiles.get(id).el));
@@ -209,6 +225,11 @@ async function poll(obd, available, mine) {
           if (def.id === 'regen') {
             if (values[i] === 1) lastRegen = Date.now();
             $('regen').hidden = Date.now() - lastRegen >= REGEN_HOLD * 1000;
+            const entry = demoMode ? null : trackRegen(values[i], latest.rpm, latest.distance, Date.now());
+            if (entry) {
+              saveEntry(localStorage, entry);
+              showHistory();
+            }
           }
         });
       } catch (e) {
@@ -259,6 +280,8 @@ function stop(message, kind) {
   $('record').hidden = true;
   $('regen').hidden = true;
   lastRegen = 0;
+  trackRegen = createTracker();
+  showHistory();
   transport?.disconnect();
   transport = null;
   wakeLock?.release().catch(() => {});
@@ -290,7 +313,7 @@ async function start(demo) {
   starting = true;
   logLines.push(...startLines.splice(0));
   logLines.splice(0, logLines.length - 300);
-  log(`Versione 15 · ${demo ? 'demo' : 'collegamento'}`);
+  log(`Versione 16 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {
@@ -365,4 +388,5 @@ $('copy').addEventListener('click', async () => {
 });
 
 showTrips();
+showHistory();
 if (new URLSearchParams(location.search).has('demo')) start(true);

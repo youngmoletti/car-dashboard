@@ -1,3 +1,4 @@
+import { createTracker, describeHistory } from '../js/regen.js';
 // Esecuzione: gjs -m tests/test.js
 import { createTrip, addRow, saveTrip, loadTrips, toCsv, downsample, MAX_TRIPS, summarize, fresh } from '../js/record.js';
 import { inBand, share, range } from '../js/bands.js';
@@ -144,6 +145,22 @@ addRow(t2, { regen: 0 }, 9000);
 check('pausa breve: rigenerazione non finita', Object.fromEntries(summarize(t2))['Rigenerazione DPF'].includes('ancora in corso'), true);
 addRow(t2, { regen: 0 }, 70000);
 check('dopo un minuto: finita', Object.fromEntries(summarize(t2))['Rigenerazione DPF'].includes('ancora in corso'), false);
+
+const track = createTracker();
+let done = null;
+check('nessun segnale, nessuna voce', track(0, 900, 100, 0), null);
+const started = track(1, 900, 100, 1000);
+for (let s = 2; s <= 70; s++) done = track(0, 0, 100, s * 1000) ?? done;
+check('a motore spento non si completa', done, null);
+for (let s = 80; s <= 139; s++) done = track(0, 900, 100, s * 1000) ?? done;
+check('59 s di segnale spento non bastano', done, null);
+check('dopo un buco si riparte', track(0, 900, 100, 300000), null);
+for (let s = 301; s <= 360; s++) done = track(0, 900, 100, s * 1000) ?? done;
+check('completata dopo un minuto', done === started && done.done, true);
+
+const rows = describeHistory([{ start: 9e6, last: 9.48e6, km: 1500, done: true }, { start: 5e6, last: 5.1e6, km: 1100, done: false }, { start: 1e6, last: 1.2e6, km: 1000, done: true }], 2e7);
+check('km fra due completate', rows[0].detail, 'circa 8 min di segnale · 500 km dalla precedente completata');
+check('fine non vista', rows[1].state, '✗ Fine non vista');
 
 // Il simulatore deve essere letto correttamente dal codice vero.
 globalThis.setTimeout ??= (f) => f();

@@ -45,6 +45,7 @@ export const PIDS = [
   { id: 'dpf', pid: 0x7c, label: 'Temperatura DPF', unit: '°C', bytes: 3, multi: true, decode: (d) => exhaustTemp(d) },
   { id: 'cat', pid: 0x3c, label: 'Catalizzatore', unit: '°C', bytes: 2, decode: (d) => word(d) / 10 - 40 },
   { id: 'baro', pid: 0x33, label: 'Pressione atmosferica', unit: 'kPa', bytes: 1, decode: (d) => d[0] },
+  { id: 'distance', pid: 0x31, label: 'Km da cancellazione errori', unit: 'km', bytes: 2, decode: word },
   { id: 'fuel', pid: 0x2f, label: 'Livello carburante', unit: '%', bytes: 1, decode: percent },
   { id: 'voltage', pid: 0x42, label: 'Tensione batteria', unit: 'V', bytes: 2, decimals: 1, decode: (d) => word(d) / 1000 },
 ];

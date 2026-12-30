@@ -12,6 +12,8 @@ Ogni trasmissione Bluetooth passa da quel controllo.
 **● Registra** salva un campione al secondo (ultimi 5 viaggi, solo sul telefono) con grafici ed export CSV.
 Bluefy deve restare in primo piano con lo schermo acceso.
 
+**Rigenerazioni DPF:** storico (ultime 50) con esito e km dalla precedente completata, anche senza registrare. "Completata" solo se la dashboard vede il segnale spento per un minuto a motore acceso; altrimenti "Fine non vista".
+
 ## Sul PC
     python3 -m http.server 8000
 Poi apri http://localhost:8000/?demo

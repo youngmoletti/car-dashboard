@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
   <title>Car Dashboard</title>
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
   <header>
-    <p id="status" role="status">Non collegato · versione 15</p>
+    <p id="status" role="status">Non collegato · versione 16</p>
     <button id="record" hidden>● Registra</button>
     <button id="connect">Collega</button>
     <button id="demo" class="secondary">Demo</button>
@@ -28,6 +28,10 @@
     <dl id="summary"></dl>
     <div id="charts"></div>
   </section>
+  <section id="history" hidden>
+    <h2>Rigenerazioni DPF</h2>
+    <ul id="regens"></ul>
+  </section>
   <details id="diagnostics">
     <summary>Diagnostica</summary>
     <button id="copy" class="secondary">Copia registro</button>
@@ -36,16 +40,17 @@
   <!-- A ogni pubblicazione aumentare il numero di versione (?v=) e quello nel testo di stato. -->
   <script type="importmap">
     { "imports": {
-      "./js/obd.js": "./js/obd.js?v=15",
-      "./js/ble.js": "./js/ble.js?v=15",
-      "./js/simulator.js": "./js/simulator.js?v=15",
-      "./js/record.js": "./js/record.js?v=15",
-      "./js/trips.js": "./js/trips.js?v=15",
-      "./js/gauge.js": "./js/gauge.js?v=15",
-      "./js/order.js": "./js/order.js?v=15",
-      "./js/bands.js": "./js/bands.js?v=15"
+      "./js/obd.js": "./js/obd.js?v=16",
+      "./js/ble.js": "./js/ble.js?v=16",
+      "./js/simulator.js": "./js/simulator.js?v=16",
+      "./js/record.js": "./js/record.js?v=16",
+      "./js/trips.js": "./js/trips.js?v=16",
+      "./js/gauge.js": "./js/gauge.js?v=16",
+      "./js/order.js": "./js/order.js?v=16",
+      "./js/bands.js": "./js/bands.js?v=16",
+      "./js/regen.js": "./js/regen.js?v=16"
     } }
   </script>
-  <script type="module" src="js/app.js?v=15"></script>
+  <script type="module" src="js/app.js?v=16"></script>
 </body>
 </html>
