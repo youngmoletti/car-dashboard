@@ -1,6 +1,8 @@
 import { Obd, PIDS } from './obd.js';
 import { BleTransport } from './ble.js';
 import { Simulator } from './simulator.js';
+import { createTrip, addRow, saveTrip } from './record.js';
+import { showTrips } from './trips.js';
 
 const HISTORY = 60;
 const BOOST = { id: 'boost', label: 'Sovralimentazione', unit: 'bar', decimals: 2 };
@@ -14,6 +16,43 @@ const fullLog = () => [...startLines, '…', ...logLines].join('\n');
 let session = 0;
 let transport = null;
 let wakeLock = null;
+let latest = {}; // ultimo valore letto per ogni riquadro
+let trip = null;
+let timer = null;
+
+function sample() {
+  addRow(trip, latest, Date.now());
+  const s = trip.rows.at(-1)[0];
+  $('record').textContent = `■ Ferma ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  // Salvataggio periodico: se la pagina si chiude si perdono pochi secondi.
+  if (trip.rows.length % 10 === 0) save();
+}
+
+function save() {
+  if (trip?.rows.length && !saveTrip(localStorage, trip)) log('Memoria piena: viaggio non salvato');
+}
+
+function startRecording() {
+  trip = createTrip([...tiles.values()].map((t) => t.def), Date.now());
+  trip.demo = transport instanceof Simulator;
+  timer = setInterval(sample, 1000);
+  sample();
+  $('trips').hidden = true;
+}
+
+function stopRecording() {
+  if (!trip) return;
+  clearInterval(timer);
+  save();
+  trip = null;
+  $('record').textContent = '● Registra';
+  showTrips();
+}
+
+async function keepScreenOn() {
+  navigator.bluetooth?.setScreenDimEnabled?.(true);
+  wakeLock = await navigator.wakeLock?.request('screen').catch(() => null);
+}
 
 function log(line) {
   (starting ? startLines : logLines).push(`${new Date().toLocaleTimeString('it-IT')} ${line}`);
@@ -61,6 +100,7 @@ function addTile(def) {
 function show(id, v) {
   const tile = tiles.get(id);
   if (!tile || v === null) return;
+  latest[id] = v;
   const { def, el, history } = tile;
   const fmt = (n) =>
     n.toLocaleString('it-IT', { minimumFractionDigits: def.decimals ?? 0, maximumFractionDigits: def.decimals ?? 0 });
@@ -89,7 +129,6 @@ async function poll(obd, available, mine) {
   const slow = available.filter((p) => !p.fast);
   if (!available.some((p) => p.id === 'voltage')) slow.push({ id: 'voltage', adapter: true });
 
-  const latest = {};
   let turn = 0;
   let failures = 0;
   let cycles = 0;
@@ -103,7 +142,6 @@ async function poll(obd, available, mine) {
         const v = def.adapter ? await obd.voltage() : await obd.read(def);
         failures = 0;
         if (v === null) continue;
-        latest[def.id] = v;
         show(def.id, v);
         const absolute = latest.map ?? latest.boostAbs;
         if (['map', 'boostAbs', 'baro'].includes(def.id) && absolute !== undefined) {
@@ -126,6 +164,8 @@ async function poll(obd, available, mine) {
 
 function stop(message, kind) {
   session++;
+  stopRecording();
+  $('record').hidden = true;
   transport?.disconnect();
   transport = null;
   wakeLock?.release().catch(() => {});
@@ -149,9 +189,10 @@ async function start(demo) {
   $('connect').hidden = $('demo').hidden = true;
   $('stop').hidden = false;
   tiles.clear();
+  latest = {};
   starting = true;
   startLines.length = logLines.length = 0;
-  log(`Versione 6 · ${demo ? 'demo' : 'collegamento'}`);
+  log(`Versione 7 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {
@@ -166,8 +207,7 @@ async function start(demo) {
     if (mine !== session) return;
 
     // Lo schermo resta acceso, se il browser lo permette.
-    navigator.bluetooth?.setScreenDimEnabled?.(true);
-    wakeLock = await navigator.wakeLock?.request('screen').catch(() => null);
+    await keepScreenOn();
 
     status('Interrogazione della centralina…');
     const obd = new Obd(logged(transport));
@@ -186,6 +226,7 @@ async function start(demo) {
     if (!tiles.has('voltage')) addTile(PIDS.find((p) => p.id === 'voltage'));
     if (tiles.has('map') || tiles.has('boostAbs')) addTile(BOOST);
 
+    $('record').hidden = false;
     await poll(obd, available, mine);
   } catch (e) {
     log(`Errore: ${describe(e)}`);
@@ -198,6 +239,12 @@ async function start(demo) {
 $('connect').addEventListener('click', () => start(false));
 $('demo').addEventListener('click', () => start(true));
 $('stop').addEventListener('click', () => stop('Scollegato'));
+$('record').addEventListener('click', () => (trip ? stopRecording() : startRecording()));
+addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) save();
+  else if (transport) keepScreenOn();
+});
 $('diagnostics').addEventListener('toggle', () => ($('log').textContent = fullLog()));
 $('copy').addEventListener('click', async () => {
   try {
@@ -208,4 +255,5 @@ $('copy').addEventListener('click', async () => {
   }
 });
 
+showTrips();
 if (new URLSearchParams(location.search).has('demo')) start(true);

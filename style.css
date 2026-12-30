@@ -59,4 +59,15 @@ polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: 
 
 details { margin: 16px 0; color: var(--ink-2); }
 summary { min-height: 44px; padding: 12px 0; }
+#trips { margin-top: 24px; }
+#trips h2 { font-size: 18px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+select { min-height: 44px; border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
+#summary { color: var(--ink-2); }
+figure { margin: 0 0 8px; padding: 12px; border-radius: 12px; background: var(--surface); }
+figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; color: var(--ink-2); font-size: 13px; }
+figure svg { height: 90px; margin: 8px 0; touch-action: pan-y; }
+.cursor { stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.readout { margin: 0; color: var(--muted); font-size: 12px; }
+
 pre { overflow-x: auto; font-size: 11px; user-select: text; }

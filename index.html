@@ -5,16 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0d0d">
   <title>Car Dashboard</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <header>
-    <p id="status" role="status">Non collegato · versione 6</p>
+    <p id="status" role="status">Non collegato · versione 7</p>
+    <button id="record" hidden>● Registra</button>
     <button id="connect">Collega</button>
     <button id="demo" class="secondary">Demo</button>
     <button id="stop" class="secondary" hidden>Stop</button>
   </header>
   <main id="tiles"></main>
+  <section id="trips" hidden>
+    <h2>Viaggi registrati</h2>
+    <div class="actions">
+      <select id="trip" aria-label="Viaggio"></select>
+      <button id="export" class="secondary">Salva CSV</button>
+      <button id="copycsv" class="secondary">Copia CSV</button>
+    </div>
+    <p id="summary"></p>
+    <div id="charts"></div>
+  </section>
   <details id="diagnostics">
     <summary>Diagnostica</summary>
     <button id="copy" class="secondary">Copia registro</button>
@@ -23,11 +34,13 @@
   <!-- A ogni pubblicazione aumentare il numero di versione (?v=) e quello nel testo di stato. -->
   <script type="importmap">
     { "imports": {
-      "./js/obd.js": "./js/obd.js?v=6",
-      "./js/ble.js": "./js/ble.js?v=6",
-      "./js/simulator.js": "./js/simulator.js?v=6"
+      "./js/obd.js": "./js/obd.js?v=7",
+      "./js/ble.js": "./js/ble.js?v=7",
+      "./js/simulator.js": "./js/simulator.js?v=7",
+      "./js/record.js": "./js/record.js?v=7",
+      "./js/trips.js": "./js/trips.js?v=7"
     } }
   </script>
-  <script type="module" src="js/app.js?v=6"></script>
+  <script type="module" src="js/app.js?v=7"></script>
 </body>
 </html>

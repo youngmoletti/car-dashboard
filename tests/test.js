@@ -1,4 +1,5 @@
 // Esecuzione: gjs -m tests/test.js
+import { createTrip, addRow, saveTrip, loadTrips, toCsv, downsample, MAX_TRIPS } from '../js/record.js';
 import { BleTransport } from '../js/ble.js';
 import { Obd, PIDS, assertReadOnly, messages, dataFor, supportedFrom } from '../js/obd.js';
 
@@ -64,6 +65,27 @@ ble.writer = { properties: {}, writeValue: async () => written++ };
 let refused = false;
 try { await ble.send('04', 100); } catch { refused = true; }
 check('Bluetooth: nulla trasmesso', [refused, written], [true, 0]);
+
+// Registrazione
+const memory = (limit = 1e9) => {
+  let value = null;
+  return { getItem: () => value, setItem: (k, v) => { if (v.length > limit) throw new Error('piena'); value = v; } };
+};
+const t0 = createTrip([{ id: 'rpm', label: 'Giri', unit: 'giri/min' }, { id: 'voltage', label: 'Batteria', unit: 'V', decimals: 1 }], 1000);
+addRow(t0, { rpm: 950 }, 1000);
+addRow(t0, { rpm: 1000, voltage: 14.26 }, 3000);
+check('righe', t0.rows, [[0, 950, null], [2, 1000, 14.26]]);
+check('csv', toCsv(t0).split('\r\n')[2].split(';').slice(1), ['2', '1000', '14,3']);
+const store = memory();
+for (let i = 1; i <= MAX_TRIPS + 2; i++) saveTrip(store, { start: i, columns: [], rows: [] });
+saveTrip(store, { start: MAX_TRIPS + 2, columns: [], rows: [[0]] });
+check('ultimi viaggi, senza doppioni', loadTrips(store).map((t) => t.start), [7, 6, 5, 4, 3]);
+const small = memory(100);
+saveTrip(small, { start: 1, columns: [], rows: [] });
+check('memoria piena: resta il nuovo', [saveTrip(small, { start: 2, columns: [], rows: [] }), saveTrip(small, { start: 3, columns: [], rows: [] }), loadTrips(small)[0].start], [true, true, 3]);
+check('troppo grande', saveTrip(memory(5), t0), false);
+const many = Array.from({ length: 1000 }, (_, i) => [i, i === 500 ? 99 : 0]);
+check('picco conservato', [downsample(many, 50).length <= 100, downsample(many, 50).some((p) => p[1] === 99)], [true, true]);
 
 // Il simulatore deve essere letto correttamente dal codice vero.
 globalThis.setTimeout ??= (f) => f();

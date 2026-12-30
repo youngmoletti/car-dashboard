@@ -8,6 +8,10 @@ L'app non deve mai scrivere sulle centraline. `assertReadOnly` in `js/obd.js` la
 solo il modo OBD-II 01 (dati in tempo reale) e pochi comandi di configurazione dell'adattatore.
 Ogni trasmissione Bluetooth passa da quel controllo.
 
+## Registrazione
+**● Registra** salva un campione al secondo (ultimi 5 viaggi, solo sul telefono) con grafici ed export CSV.
+Bluefy deve restare in primo piano con lo schermo acceso.
+
 ## Sul PC
     python3 -m http.server 8000
 Poi apri http://localhost:8000/?demo
