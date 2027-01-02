@@ -8,6 +8,7 @@ import { createTracker, saveEntry, loadHistory, describeHistory } from './regen.
 import { fuelRate, createAverage } from './fuel.js';
 import * as order from './order.js';
 import { BANDS, inBand, range } from './bands.js';
+import { createMonitor, COOLANT_WARNING, COOLANT_CRITICAL } from './alerts.js';
 
 const HISTORY = 60;
 const BOOST = { id: 'boost', label: 'Sovralimentazione', unit: 'bar', decimals: 2 };
@@ -22,6 +23,7 @@ const zeroDpf = dpfZero(stored === null ? null : Number(stored));
 let demoMode = false;
 let average = createAverage();
 let trackRegen = createTracker();
+let monitor = createMonitor();
 let lastRegen = 0; // ultimo istante con rigenerazione attiva
 const logLines = [];
 const startLines = []; // fase di avvio: non viene mai scartata
@@ -64,10 +66,21 @@ function stopRecording() {
   showTrips();
 }
 
+// Si riscrive solo se cambia, così il lettore di schermo non ripete l'avviso ogni secondo.
+function showAlerts(alerts) {
+  const key = alerts.map((a) => a.text).join();
+  if ($('alerts').dataset.key === key) return;
+  $('alerts').dataset.key = key;
+  $('alerts').replaceChildren(
+    ...alerts.map(({ kind, text }) => Object.assign(document.createElement('p'), { className: kind, textContent: text })),
+  );
+}
+
 // I riquadri senza letture recenti vengono sbiaditi e segnalati.
 setInterval(() => {
   if (!transport) return;
   const current = fresh(latest, readAt, Date.now());
+  showAlerts(monitor(current, Date.now()));
   const ids = Object.keys(latest);
   for (const id of ids) tiles.get(id)?.el.classList.toggle('stale', !(id in current));
   if (ids.length && !Object.keys(current).length) status('La centralina non risponde: valori non aggiornati', 'error');
@@ -100,7 +113,8 @@ function status(text, kind = '') {
 // Avvisi: sempre testo + simbolo, mai solo colore.
 function alertFor(id, v) {
   if (id === 'coolant') {
-    if (v >= 112) return ['critical', '⚠ Troppo calda'];
+    if (v >= COOLANT_CRITICAL) return ['critical', '⚠ Troppo calda'];
+    if (v >= COOLANT_WARNING) return ['warning', '⚠ Alta'];
     if (v < 70) return ['info', '❄ Motore freddo'];
   }
   if (id === 'mil' && v) return ['warning', '⚠ Fai controllare l’auto'];
@@ -295,6 +309,8 @@ function stop(message, kind) {
   $('regen').hidden = true;
   lastRegen = 0;
   trackRegen = createTracker();
+  monitor = createMonitor();
+  showAlerts([]);
   showHistory();
   transport?.disconnect();
   transport = null;
@@ -328,7 +344,7 @@ async function start(demo) {
   starting = true;
   logLines.push(...startLines.splice(0));
   logLines.splice(0, logLines.length - 300);
-  log(`Versione 17 · ${demo ? 'demo' : 'collegamento'}`);
+  log(`Versione 18 · ${demo ? 'demo' : 'collegamento'}`);
   $('tiles').replaceChildren();
 
   try {

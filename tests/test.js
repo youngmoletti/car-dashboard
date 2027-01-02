@@ -2,6 +2,7 @@ import { fuelRate, createAverage } from '../js/fuel.js';
 import { createTracker, describeHistory } from '../js/regen.js';
 // Esecuzione: gjs -m tests/test.js
 import { createTrip, addRow, saveTrip, loadTrips, toCsv, downsample, MAX_TRIPS, summarize, fresh } from '../js/record.js';
+import { createMonitor } from '../js/alerts.js';
 import { inBand, share, range } from '../js/bands.js';
 import { gaugeAngle } from '../js/gauge.js';
 import { sortIds, save, load } from '../js/order.js';
@@ -175,6 +176,16 @@ let total;
 for (let s = 0; s <= 36; s++) total = add(6, 100, s * 1000);
 check('media 6 l/h a 100 km/h', total.per100.toFixed(1), '6.0');
 check('errori e spia', [PIDS.find((p) => p.id === 'mil').decode([0x82, 7, 0x61, 0]), PIDS.find((p) => p.id === 'dtc').decode([0x82, 7, 0x61, 0])].join(), '1,2');
+
+const monitor = createMonitor();
+const kinds = (values, s) => monitor(values, s * 1000).map((a) => a.kind).join();
+check('temperatura: normale', kinds({ coolant: 104 }, 0), '');
+check('temperatura: alta, poi critica', [kinds({ coolant: 105 }, 1), kinds({ coolant: 112 }, 2)], ['warning', 'critical']);
+check('temperatura: margine', [kinds({ coolant: 110 }, 3), kinds({ coolant: 103 }, 4), kinds({}, 5), kinds({ coolant: 102 }, 6)], ['critical', 'warning', 'warning', '']);
+const low = { voltage: 11.4, rpm: 900 };
+check('ricarica: attesa', [kinds(low, 10), kinds(low, 29), kinds(low, 30)], ['', '', 'critical']);
+check('ricarica: motore spento', kinds({ voltage: 12, rpm: 0 }, 31), '');
+check('ricarica: calo breve', [kinds(low, 40), kinds({ voltage: 14.2, rpm: 900 }, 50), kinds(low, 65)], ['', '', '']);
 
 // Il simulatore deve essere letto correttamente dal codice vero.
 globalThis.setTimeout ??= (f) => f();

@@ -12,6 +12,8 @@ Ogni trasmissione Bluetooth passa da quel controllo.
 **● Registra** salva un campione al secondo (ultimi 5 viaggi, solo sul telefono) con grafici ed export CSV.
 Bluefy deve restare in primo piano con lo schermo acceso.
 
+**Avvisi in cima alla pagina:** refrigerante da 105 °C (critico da 112) e batteria sotto 12,4 V per 20 secondi a motore acceso.
+
 **Rigenerazioni DPF:** storico (ultime 50) con esito e km dalla precedente completata, anche senza registrare. "Completata" solo se la dashboard vede il segnale spento per un minuto a motore acceso; altrimenti "Fine non vista".
 
 **Consumo:** è una stima da aria aspirata, sonda lambda e carico (zero in rilascio); non affidabile durante le rigenerazioni. **Spia motore e numero di errori** vengono letti; i codici no.
